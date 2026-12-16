@@ -17,7 +17,6 @@ extern "C" {
 #include "xsdk/log.h"
 #include "xsdk/present.h"
 #include "xsdk/shader.h"
-#include "xsdk/splash.h"
 #include "xsdk/text.h"
 #include "xsdk/texture.h"
 #include "xsdk/xam.h"
@@ -46,7 +45,7 @@ class XsdkPlatform : public IPlatform {
  public:
   bool init() override {
     xsdk_log_write("metrone: M1, Back sai");
-    if(!ok(xsdk_splash_show(1500),"xsdk_splash_show")){/*segue*/}
+    // Sem splash de terceiro: abertura propria do Metrone no App.
     if(!ok(xsdk_gpu_open(),"xsdk_gpu_open")) return false;
     vs_.microcode=nullptr; ps_.microcode=nullptr;
     if(!ok(xsdk_shader_load(&vs_,quad_vert.container,
@@ -65,7 +64,8 @@ class XsdkPlatform : public IPlatform {
     if(!ok(xsdk_present_open(XSDK_DISPLAY_720P,2,1,&w,&h),
            "xsdk_present_open")) return false;
     xsdk_log_write("metrone: display %ux%u",(unsigned)w,(unsigned)h);
-    if(!ok(xsdk_text_open(),"xsdk_text_open")){/*texto reserva off*/}
+    if(!ok(xsdk_text_open(),"xsdk_text_open"))
+      xsdk_log_write("metrone: texto reserva xsdk INDISPONIVEL");
     else textOpen_=true;
     // Textura branca 1x1 p/ quads solidos (textureId -1).
     const std::uint32_t white=0xFFFFFFFFu;

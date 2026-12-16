@@ -22,7 +22,9 @@ void main(){
   c*=vColor;
   if(vK.x>0.0){
     vec2 local=vUv*vRect.zw;
-    float d=sdfRoundRect(local-vRect.zw*0.5,vRect.zw*0.5,vK.x);
+    float r=min(vK.x,6.0);
+    r=min(r,min(vRect.z,vRect.w)*0.5);
+    float d=sdfRoundRect(local-vRect.zw*0.5,vRect.zw*0.5,r);
     c.a*=clamp(0.5-d,0.0,1.0);
   }
   outColor=c;

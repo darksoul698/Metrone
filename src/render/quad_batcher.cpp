@@ -1,11 +1,18 @@
 #include "render/quad_batcher.h"
+#include <algorithm>
+#include "theme/theme.h"
 namespace metrone {
 void QuadBatcher::solid(Rect r,std::uint32_t argb,float radius){
-  DrawQuad q; q.rect=r; q.argb=argb; q.radius=radius; push(q); }
+  DrawQuad q; q.rect=r; q.argb=argb;
+  q.radius=std::min({radius,theme::kCornerRadiusMax,
+                     std::min(r.w,r.h)*0.5f});
+  push(q); }
 void QuadBatcher::image(Rect r,int tex,UvRect uv,float alpha,
                         float radius,float blurX,float blurY){
   DrawQuad q; q.rect=r; q.uv=uv; q.textureId=tex; q.radius=radius;
   q.blurX=blurX; q.blurY=blurY;
+  q.radius=std::min({radius,theme::kCornerRadiusMax,
+                     std::min(r.w,r.h)*0.5f});
   q.argb=((std::uint32_t)(alpha*255.0f)<<24)|0x00FFFFFFu; push(q); }
 std::vector<QuadVertex> QuadBatcher::buildVertices() const {
   std::vector<QuadVertex> out; out.reserve(quads_.size()*6);

@@ -20,6 +20,8 @@ class App {
   void drawHome(QuadBatcher& batch);
   void drawLibrary(QuadBatcher& batch);
   void drawDebug(QuadBatcher& batch);
+  void drawSplash(QuadBatcher& batch);
+  float splashAlpha() const;
   IPlatform& platform_;
   Config config_;
   GameList catalog_;
@@ -31,6 +33,7 @@ class App {
   StateStore store_{files_};
   UserState state_;
   int fontTextureId_=-1;
+  int frames_=0;  // splash proprio: primeiros ~72 frames (1,2 s)
   std::map<std::string,int> bannerTextureIds_;
 };
 } // namespace metrone

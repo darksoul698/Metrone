@@ -20,6 +20,6 @@ std::vector<TilePlacement> layoutBlocks(const std::vector<int>& spans,
                                         int columns,float baseY,
                                         int focusIndex,
                                         const std::vector<float>& focusAnims);
-float rowStepY(const RowConfig& cfg);      // 84 + altura do bloco
+float rowStepY(const RowConfig& cfg);      // reserva + altura do bloco
 float scrollTargetForRow(int row,const std::vector<RowConfig>& rows);
 } // namespace metrone

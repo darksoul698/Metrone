@@ -25,6 +25,20 @@ int main(){
   CHECK(near(row.tiles[0].rect.w,theme::kTileW*1.25f));
   CHECK(near(row.tiles[0].rect.bottom(),theme::kMainRowBaseY));
   CHECK(near(row.tiles[1].rect.w,theme::kTileW));
+  // Duas fileiras inteiras cabem no canvas 720 (foto 2026-12-16:
+  // a 2a nascia cortada embaixo com base 530 + passo 233).
+  float row2Base=theme::kMainRowBaseY+rowStepY(cfg);
+  RowLayout row2=layoutRow(cfg,8,row2Base,-1,{},false);
+  CHECK(row2.tiles[0].rect.bottom()<=theme::kCanvasH-40);
+  CHECK(row.tiles[0].rect.y>120);  // titulo acima sem sair da tela
+  // Raio SDF com clamp duro: nunca vira pilula.
+  QuadBatcher qb; qb.solid({0,0,126,178},0xFF154628u,999.0f);
+  CHECK(qb.buildVertices()[0].radius<=theme::kCornerRadiusMax);
+  QuadBatcher qb2; qb2.image({0,0,20,20},-1,{0,0,1,1},1.0f,999.0f);
+  CHECK(qb2.buildVertices()[0].radius<=6.0f);
+  // Fundo padrao e escuro (nunca branco estourado).
+  CHECK(((theme::kBgTop>>16)&0xFF)<0x40);
+  CHECK(((theme::kBgBottom>>16)&0xFF)<0x40);
   // Blocos com span: atalho 2 + 6 jogos = 8 colunas; o 9o nao entra
   auto blocks=layoutBlocks({2,1,1,1,1,1,1,1},8,theme::kBlocksRowY,0,{0,0,0,0,0,0,0});
   CHECK(blocks.size()==7);

@@ -87,20 +87,57 @@ int App::run(){
 void App::frame(const PadState&){
   wallpaper_.step(config_.animatedBackground);
   QuadBatcher batch;
-  // Fundo: arte do jogo em foco (M3: textura real) com zoom lento.
-  batch.image({0,0,th::kCanvasW,th::kCanvasH},-1,wallpaper_.uv(),
-              wallpaper_.fade());
-  if(config_.debugVisual) drawDebug(batch);
+  // Fundo escuro em gradiente (arte real do foco = M3). Nunca quad
+  // sem textura aqui: textureId -1 usa a textura branca 1x1 e a
+  // tela inteira estourava branca (foto do console, 2026-12-16).
+  for(int i=0;i<24;i++){
+    float t=i/23.0f;
+    auto mix=[](std::uint32_t a,std::uint32_t b,float t){
+      std::uint32_t o=0xFF000000u;
+      for(int s=16;s>=0;s-=8)
+        o|=(std::uint32_t)(((a>>s)&0xFF)*(1-t)+((b>>s)&0xFF)*t)<<s;
+      return o; };
+    batch.solid({0,i*30.0f,th::kCanvasW,30.0f},
+                mix(th::kBgTop,th::kBgBottom,t));
+  }
+  bool splash=frames_<72&&!config_.debugVisual;
+  if(splash) drawSplash(batch);
+  else if(config_.debugVisual) drawDebug(batch);
   else if(nav_.screen==Screen::Library) drawLibrary(batch);
   else drawHome(batch);
   platform_.drawQuads(batch.buildVertices(),batch.quads());
+  if(splash&&!assets_.fontFromFile()){
+    float a=splashAlpha();
+    std::uint32_t argb=((std::uint32_t)(a*255.0f)<<24)|0x00FFFFFFu;
+    platform_.drawText(430,320,6,argb,"METRONE");
+  }
+  frames_++;
   // Texto reserva do xsdk: se a fonte .bin nao carregou (pasta sem
   // assets), a dash continua legivel em vez de blocos sem nome.
-  if(config_.debugVisual||!assets_.fontFromFile()){
-    platform_.drawText(16,16,2,0xFFFFFFFFu,"METRONE");
+  if(!splash&&(config_.debugVisual||!assets_.fontFromFile())){
+    platform_.drawText(16,16,2,0xFFFFFFFFu,"METRONE"); // sobre fundo escuro
     platform_.drawText(16,64,1,0xFFFFFF00u,
         assets_.fontFromFile()?"fonte .bin OK":"FONTE FALLBACK: confira assets/fontes/");
   }
+}
+float App::splashAlpha() const {
+  if(frames_<18) return frames_/18.0f;          // fade-in
+  if(frames_>54) return (72-frames_)/18.0f;     // fade-out
+  return 1.0f;
+}
+void App::drawSplash(QuadBatcher& batch){
+  float a=splashAlpha();
+  std::uint32_t white=((std::uint32_t)(a*255.0f)<<24)|0x00FFFFFFu;
+  if(assets_.fontFromFile()){
+    float w=measureText(assets_.font(),44,"METRONE",2.0f);
+    drawTextQuads(batch,assets_.font(),44,"METRONE",
+                  (th::kCanvasW-w)*0.5f,380,white,fontTextureId_,2.0f);
+  }
+  // Barra de destaque sob o nome, crescendo com o fade.
+  float bw=320.0f*a;
+  std::uint32_t acc=(th::kAccents[config_.accentIndex].light&0x00FFFFFFu)
+                    |((std::uint32_t)(a*255.0f)<<24);
+  batch.solid({(th::kCanvasW-bw)*0.5f,404,bw,4},acc,2);
 }
 void App::drawHome(QuadBatcher& batch){
   float baseY=th::kMainRowBaseY-nav_.scroll;
@@ -113,7 +150,7 @@ void App::drawHome(QuadBatcher& batch){
         visibleRow==nav_.row?nav_.col:-1,
         visibleRow==nav_.row?nav_.focusAnims:std::vector<float>(),main);
     drawTextQuads(batch,assets_.font(),22,cfg.title,th::kMarginX,
-                  baseY-layout.tileH*1.25f-14,0xFFFFFFFFu,fontTextureId_);
+                  baseY-layout.tileH-36,0xFFFFFFFFu,fontTextureId_);
     for(const TilePlacement& t:layout.tiles){
       batch.solid({t.rect.x+th::kShadowDx,t.rect.y+th::kShadowDy,
                    t.rect.w,t.rect.h},0x5A000000u,th::kCornerRadius);
