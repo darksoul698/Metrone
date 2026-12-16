@@ -18,6 +18,8 @@ class App {
  private:
   void frame(const PadState& pad);
   void drawHome(QuadBatcher& batch);
+  void drawTile(QuadBatcher& batch,const Rect& r,const Game& game,
+                bool focused,float focusAnim);
   void drawLibrary(QuadBatcher& batch);
   void drawDebug(QuadBatcher& batch);
   void drawSplash(QuadBatcher& batch);

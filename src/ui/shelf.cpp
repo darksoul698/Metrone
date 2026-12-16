@@ -16,6 +16,8 @@ RowLayout layoutRow(const RowConfig& cfg,int count,float baseY,int focus,
     float s=1.0f+(maxScale-1.0f)*a;
     float w=L.tileW*s, h=L.tileH*s;
     float x=th::kMarginX+i*L.stepX-(w-L.tileW)*0.5f; // cresce do centro
+    // Foco ampliado nunca estoura as margens do canvas.
+    x=clampf(x,th::kMarginX,th::kCanvasW-th::kMarginX-w);
     float y=baseY-h;                                  // e da base
     L.tiles.push_back({{x,y,w,h},i,1,a});
   }
@@ -39,6 +41,14 @@ std::vector<TilePlacement> layoutBlocks(const std::vector<int>& spans,
 }
 float rowStepY(const RowConfig& cfg){
   return th::kRowLabelReserve+tileH(cfg); }
+float rowTileH(const RowConfig& cfg,bool mainRow){
+  return mainRow? th::kTileW*cfg.tileScale*th::kPortraitAspect
+                : tileH(cfg); }
+float rowTitleBaseline(float baseY,float tileH){
+  return baseY-tileH-th::kRowTitleGap; }
+bool rowFullyVisible(float baseY,float tileH){
+  return rowTitleBaseline(baseY,tileH)>=24.0f&&
+         baseY<=th::kCanvasH-24.0f; }
 float scrollTargetForRow(int row,const std::vector<RowConfig>& rows){
   if(row<2) return 0.0f;
   float y=735.0f-300.0f;   // constantes extraidas da rolagem vertical

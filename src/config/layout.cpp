@@ -5,8 +5,8 @@ static RowConfig row(RowSource s,const char* t,SortMode so,int lim=0){
 HomeConfig presetShelf(){
   HomeConfig h;
   h.rows.push_back(row(RowSource::Recent,"Continuar jogando",SortMode::Recent,8));
-  h.rows.push_back(row(RowSource::Shortcuts,"",SortMode::Name));
   h.rows.push_back(row(RowSource::Favorites,"Favoritos",SortMode::Name));
+  h.rows.push_back(row(RowSource::Shortcuts,"Atalhos",SortMode::Name));
   h.rows.push_back(row(RowSource::MostPlayed,"Mais jogados",SortMode::MostPlayed));
   h.rows.push_back(row(RowSource::Added,"Adicionados",SortMode::Recent));
   h.library.columns=8; h.library.aspect=CardAspect::Portrait;

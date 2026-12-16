@@ -7,14 +7,24 @@ enum class Screen { Home, Library, Settings, Network, GamePage };
 struct NavState {
   Screen screen=Screen::Home;
   int row=0, col=0;              // foco na estante
+  int desiredCol=0;              // coluna lembrada ao trocar de fileira
   int libraryIndex=0;
   int settingsIndex=0;
   std::vector<float> focusAnims; // por item da fileira atual
-  float scroll=0;
+  float scroll=0;                // rolagem vertical animada (px)
+  PadState prevPad;              // borda/repeat do controle
+  int holdFrames=0;              // frames segurando a direcao atual
 };
 struct NavResult { bool quit=false; bool launch=false; int launchIndex=-1;
   int settingsActivate=-1; }; // item de Configuracoes p/ o app executar
-// Aplica um frame de controle. rowSizes = itens por fileira visivel.
-NavResult navigate(NavState& nav,const PadState& pad,
+// Aplica um frame de controle CRU (D-pad/analogico ja mapeados em
+// PadState): borda de subida + repeat (24 frames, depois a cada 6)
+// nas direcoes, borda simples nos botoes. rowSizes = itens por
+// fileira visivel. Cima/baixo trocam de fileira mantendo a coluna
+// desejada (clamp se a fileira de destino for menor) e a rolagem
+// vertical acompanha o foco.
+NavResult navigate(NavState& nav,const PadState& rawPad,
                    const std::vector<int>& rowSizes,int libraryCount);
+// Rolagem alvo p/ a fileira ficar visivel (0 nas duas primeiras).
+float scrollTargetForNavRow(int row);
 } // namespace metrone

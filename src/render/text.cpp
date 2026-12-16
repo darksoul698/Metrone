@@ -17,6 +17,25 @@ float measureText(const Font& font,int nominal,const std::string& utf8,
   }
   return w;
 }
+std::string truncateText(const Font& font,int nominal,
+                         const std::string& utf8,float maxW,float scale){
+  if(maxW<=0) return "";
+  if(measureText(font,nominal,utf8,scale)<=maxW) return utf8;
+  const std::string dots="\u2026";
+  float dotsW=measureText(font,nominal,dots,scale);
+  if(dotsW>maxW) return "";
+  // Corta por fronteira de codepoint ate caber com as reticencias.
+  std::string best;
+  size_t pos=0;
+  while(pos<utf8.size()){
+    size_t start=pos; nextUtf8(utf8,pos);
+    std::string cand=utf8.substr(0,pos);
+    while(!cand.empty()&&cand.back()==' ') cand.pop_back();
+    if(measureText(font,nominal,cand,scale)+dotsW<=maxW) best=cand;
+    else { (void)start; break; }
+  }
+  return best+dots;
+}
 float drawTextQuads(QuadBatcher& batch,const Font& font,int nominal,
                     const std::string& utf8,float x,float baselineY,
                     std::uint32_t argb,int atlasTextureId,float scale){

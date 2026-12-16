@@ -4,6 +4,7 @@
 #include "ui/grid.h"
 #include "render/text.h"
 #include "ui/shelf.h"
+#include "ui/cover.h"
 #include "system/settings_menu.h"
 namespace metrone {
 namespace th=theme;
@@ -49,20 +50,12 @@ static int bannerTexture(IPlatform& platform,Assets& assets,
   return id;
 }
 int App::run(){
-  PadState prev;
   while(true){
     PadState pad=platform_.readPad();
-    PadState edge=pad;   // borda de subida p/ navegacao
-    edge.up=pad.up&&!prev.up; edge.down=pad.down&&!prev.down;
-    edge.left=pad.left&&!prev.left; edge.right=pad.right&&!prev.right;
-    edge.a=pad.a&&!prev.a; edge.b=pad.b&&!prev.b;
-    edge.y=pad.y&&!prev.y; edge.start=pad.start&&!prev.start;
-    edge.back=pad.back&&!prev.back;
-    prev=pad;
     std::vector<int> rowSizes;
     for(const RowConfig& r:config_.home.rows)
       if(r.visible) rowSizes.push_back((int)selectRow(catalog_,r).size());
-    NavResult res=navigate(nav_,edge,rowSizes,(int)catalog_.size());
+    NavResult res=navigate(nav_,pad,rowSizes,(int)catalog_.size());
     if(res.quit) return 0;
     if(res.settingsActivate>=0){
       SystemUiResult uiResult;
@@ -87,19 +80,9 @@ int App::run(){
 void App::frame(const PadState&){
   wallpaper_.step(config_.animatedBackground);
   QuadBatcher batch;
-  // Fundo escuro em gradiente (arte real do foco = M3). Nunca quad
-  // sem textura aqui: textureId -1 usa a textura branca 1x1 e a
-  // tela inteira estourava branca (foto do console, 2026-12-16).
-  for(int i=0;i<24;i++){
-    float t=i/23.0f;
-    auto mix=[](std::uint32_t a,std::uint32_t b,float t){
-      std::uint32_t o=0xFF000000u;
-      for(int s=16;s>=0;s-=8)
-        o|=(std::uint32_t)(((a>>s)&0xFF)*(1-t)+((b>>s)&0xFF)*t)<<s;
-      return o; };
-    batch.solid({0,i*30.0f,th::kCanvasW,30.0f},
-                mix(th::kBgTop,th::kBgBottom,t));
-  }
+  // Fundo escuro: UM quad com gradiente por vertice (sem banding).
+  batch.gradient({0,0,th::kCanvasW,th::kCanvasH},
+                 th::kBgTop,th::kBgBottom);
   bool splash=frames_<72&&!config_.debugVisual;
   if(splash) drawSplash(batch);
   else if(config_.debugVisual) drawDebug(batch);
@@ -139,6 +122,44 @@ void App::drawSplash(QuadBatcher& batch){
                     |((std::uint32_t)(a*255.0f)<<24);
   batch.solid({(th::kCanvasW-bw)*0.5f,404,bw,4},acc,2);
 }
+// Tile da estante: capa procedural (cor do hash + inicial grande)
+// ate o M3, faixa lateral, nome DENTRO com scrim e truncado na
+// largura util (nunca vaza p/ o vizinho), foco com borda branca.
+void App::drawTile(QuadBatcher& batch,const Rect& r,const Game& game,
+                   bool focused,float focusAnim){
+  if(focused){  // borda: quad branco maior atras do tile ampliado
+    float bw=th::kFocusBorderW;
+    std::uint32_t a=(std::uint32_t)((0.45f+0.55f*focusAnim)*255.0f);
+    batch.solid({r.x-bw,r.y-bw,r.w+2*bw,r.h+2*bw},
+                (a<<24)|0x00FFFFFFu,th::kCornerRadius+bw);
+  }
+  batch.solid({r.x+th::kShadowDx,r.y+th::kShadowDy,r.w,r.h},
+              0x5A000000u,th::kCornerRadius);
+  batch.gradient(r,coverColorLight(game),coverColor(game));
+  float bannerW=0;
+  if(config_.showBanner){
+    bannerW=r.h*th::kBannerRatio;
+    int tex=bannerTexture(platform_,assets_,config_,game.platform,
+                          bannerTextureIds_);
+    batch.image({r.x,r.y,bannerW,r.h},tex,{0,0,1,1},1.0f,
+                th::kCornerRadius);
+  }
+  // Inicial grande centrada na area livre (fora da faixa).
+  std::string initial=coverInitial(game.name);
+  float iw=measureText(assets_.font(),44,initial,1.6f);
+  float cx=r.x+bannerW+(r.w-bannerW)*0.5f;
+  drawTextQuads(batch,assets_.font(),44,initial,cx-iw*0.5f,
+                r.y+r.h*0.58f,0xD9FFFFFFu,fontTextureId_,1.6f);
+  // Nome dentro do tile: scrim na base + texto truncado com pad.
+  batch.solid({r.x,r.bottom()-th::kTileScrimH,r.w,th::kTileScrimH},
+              0xB3000000u,th::kCornerRadius);
+  float textX=r.x+bannerW+th::kTileNamePad;
+  float maxW=r.right()-th::kTileNamePad-textX;
+  int nominal=focused?17:15;
+  std::string name=truncateText(assets_.font(),nominal,game.name,maxW);
+  drawTextQuads(batch,assets_.font(),nominal,name,textX,
+                r.bottom()-9,0xFFFFFFFFu,fontTextureId_);
+}
 void App::drawHome(QuadBatcher& batch){
   float baseY=th::kMainRowBaseY-nav_.scroll;
   int visibleRow=0;
@@ -146,34 +167,27 @@ void App::drawHome(QuadBatcher& batch){
     if(!cfg.visible) continue;
     GameList games=selectRow(catalog_,cfg);
     bool main=(visibleRow==0);
-    RowLayout layout=layoutRow(cfg,(int)games.size(),baseY,
-        visibleRow==nav_.row?nav_.col:-1,
-        visibleRow==nav_.row?nav_.focusAnims:std::vector<float>(),main);
-    drawTextQuads(batch,assets_.font(),22,cfg.title,th::kMarginX,
-                  baseY-layout.tileH-36,0xFFFFFFFFu,fontTextureId_);
-    for(const TilePlacement& t:layout.tiles){
-      batch.solid({t.rect.x+th::kShadowDx,t.rect.y+th::kShadowDy,
-                   t.rect.w,t.rect.h},0x5A000000u,th::kCornerRadius);
-      batch.solid(t.rect,th::kAccents[config_.accentIndex].dark,
-                  th::kCornerRadius);
-      // Faixa lateral da plataforma (asset .bin externo, config faixa=)
-      if(config_.showBanner&&t.index<(int)games.size()){
-        float bw=t.rect.h*th::kBannerRatio;
-        int tex=bannerTexture(platform_,assets_,config_,
-                              games[t.index].platform,bannerTextureIds_);
-        batch.image({t.rect.x,t.rect.y,bw,t.rect.h},tex,{0,0,1,1},
-                    1.0f,th::kCornerRadius);
-      }
-      if(t.index<(int)games.size())
-        drawTextQuads(batch,assets_.font(),15,games[t.index].name,
-                      t.rect.x+10,t.rect.bottom()-12,0xFFFFFFFFu,
+    float tileH=rowTileH(cfg,main);
+    // So desenha fileira inteira no canvas: titulo sempre ACIMA dos
+    // proprios tiles, nada de titulo orfao espiando embaixo.
+    if(rowFullyVisible(baseY,tileH)){
+      RowLayout layout=layoutRow(cfg,(int)games.size(),baseY,
+          visibleRow==nav_.row?nav_.col:-1,
+          visibleRow==nav_.row?nav_.focusAnims:std::vector<float>(),
+          main);
+      if(cfg.showTitle&&!cfg.title.empty())
+        drawTextQuads(batch,assets_.font(),22,cfg.title,th::kMarginX,
+                      rowTitleBaseline(baseY,tileH),0xFFFFFFFFu,
                       fontTextureId_);
-      // Titulo do jogo em foco, com a fonte .bin externa
-      if(visibleRow==nav_.row&&t.index==nav_.col&&
-         t.index<(int)games.size())
-        drawTextQuads(batch,assets_.font(),17,games[t.index].name,
-                      t.rect.x,baseY+24,0xFFFFFFFFu,fontTextureId_);
-      // TODO(M3): capa real do cache capas/ no lugar do bloco solido
+      // Foco por ultimo: ampliado+borda por cima dos vizinhos.
+      for(int pass=0;pass<2;pass++)
+        for(const TilePlacement& t:layout.tiles){
+          bool focused=visibleRow==nav_.row&&t.index==nav_.col;
+          if(focused!=(pass==1)) continue;
+          if(t.index>=(int)games.size()) continue;
+          if(t.rect.x>=th::kCanvasW) continue;
+          drawTile(batch,t.rect,games[t.index],focused,t.focusAnim);
+        }
     }
     baseY+=rowStepY(cfg);
     visibleRow++;
@@ -183,8 +197,9 @@ void App::drawLibrary(QuadBatcher& batch){
   GridLayout g=computeGrid(config_.home.library,th::kCanvasW,th::kCanvasH);
   for(size_t i=0;i<catalog_.size();i++){
     Rect cell=gridCell(g,th::kMarginX,120.0f,(int)i);
-    batch.solid(cell,th::kAccents[config_.accentIndex].dark,
-                th::kCornerRadius);
+    if(cell.bottom()>th::kCanvasH) continue;
+    drawTile(batch,cell,catalog_[i],
+             (int)i==nav_.libraryIndex,1.0f);
   }
 }
 void App::drawDebug(QuadBatcher& batch){

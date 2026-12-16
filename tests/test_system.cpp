@@ -48,6 +48,7 @@ int main() {
   CHECK(res.settingsActivate == 4);
   CHECK(nav.screen == Screen::Settings);
   nav.settingsIndex = 3;
+  navigate(nav, PadState{}, {1}, 1);  // solta o A (borda nova)
   res = navigate(nav, pad, {1}, 1);
   CHECK(nav.screen == Screen::Network);
   CHECK(res.settingsActivate == -1);

@@ -9,6 +9,11 @@ namespace metrone {
 // Largura em pixels do texto no tamanho nominal (escala 1 = nominal).
 float measureText(const Font& font,int nominal,const std::string& utf8,
                   float scale=1.0f);
+// Trunca com reticencias p/ caber em maxW px (medido na fonte).
+// Nunca devolve texto mais largo que maxW (vazio se nem "..." cabe).
+std::string truncateText(const Font& font,int nominal,
+                         const std::string& utf8,float maxW,
+                         float scale=1.0f);
 // Desenha com baseline em y. Retorna a largura desenhada.
 float drawTextQuads(QuadBatcher& batch,const Font& font,int nominal,
                     const std::string& utf8,float x,float baselineY,

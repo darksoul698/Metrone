@@ -24,6 +24,7 @@ set(PORTABLE_SOURCES
   src/render/quad_batcher.cpp
   src/render/text.cpp
   src/ui/shelf.cpp
+  src/ui/cover.cpp
   src/ui/grid.cpp
   src/ui/wallpaper.cpp
   src/ui/screens.cpp

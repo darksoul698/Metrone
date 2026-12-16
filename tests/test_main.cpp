@@ -11,6 +11,10 @@
 #include "ui/grid.h"
 #include "ui/shelf.h"
 #include "ui/wallpaper.h"
+#include "ui/cover.h"
+#include "ui/screens.h"
+#include "render/text.h"
+#include <set>
 using namespace metrone;
 static int failures=0;
 #define CHECK(cond) do{ if(!(cond)){ std::printf("FALHOU %s:%d %s\n",__FILE__,__LINE__,#cond); failures++; } }while(0)
@@ -100,6 +104,104 @@ int main(){
   // Batcher: 1 quad = 6 vertices
   QuadBatcher batch; batch.solid({0,0,100,50},0xFFFFFFFFu,4);
   CHECK(batch.buildVertices().size()==6);
+
+  // --- Polimento pos-foto 2026-12-16 ---
+  // Nome truncado cabe na largura util do tile, com reticencias.
+  {
+    Font f=fallbackFont();
+    std::string s=truncateText(f,15,"Forza Motorsport 4",80);
+    CHECK(measureText(f,15,s)<=80);
+    CHECK(s.size()>3&&s.compare(s.size()-3,3,"\xE2\x80\xA6")==0);
+    CHECK(truncateText(f,15,"Fez",80)=="Fez");
+    CHECK(truncateText(f,15,"Forza",1).empty());
+    // Largura util real: tile 126 - faixa ~32 - pads = ~78px.
+    float usable=theme::kTileW-178*theme::kBannerRatio-16;
+    CHECK(measureText(f,15,truncateText(f,15,
+          "Red Dead Redemption",usable))<=usable);
+  }
+  // Titulo acima da propria fileira; 2a fileira = Favoritos;
+  // fileira fora do canvas nao desenha (sem titulo orfao).
+  {
+    HomeConfig h=presetShelf();
+    CHECK(h.rows[0].title=="Continuar jogando");
+    CHECK(h.rows[1].title=="Favoritos");
+    float base=theme::kMainRowBaseY;
+    for(size_t i=0;i<h.rows.size();i++){
+      float th=rowTileH(h.rows[i],i==0);
+      CHECK(rowTitleBaseline(base,th)<base-th);  // acima dos tiles
+      if(i<2) CHECK(rowFullyVisible(base,th));
+      if(i==2) CHECK(!rowFullyVisible(base,th)); // 3a fora: nao espia
+      base+=rowStepY(h.rows[i]);
+    }
+  }
+  // Foco 1.25 nao estoura margem esquerda/direita.
+  {
+    RowLayout r=layoutRow(cfg,8,theme::kMainRowBaseY,0,{1,0,0,0,0,0,0,0},true);
+    CHECK(r.tiles[0].rect.x>=theme::kMarginX-0.01f);
+    RowLayout r7=layoutRow(cfg,8,theme::kMainRowBaseY,7,{0,0,0,0,0,0,0,1},true);
+    CHECK(r7.tiles[7].rect.right()<=1280-theme::kMarginX+0.01f);
+    CHECK(near(r7.tiles[7].rect.w,theme::kTileW*1.25f));
+    RowLayout r2=layoutRow(cfg,8,660,0,{1,0,0,0,0,0,0,0},false);
+    CHECK(near(r2.tiles[0].rect.w,theme::kTileW*1.07f,0.1f));
+  }
+  // Gradiente: um quad, vertices de cima != de baixo (sem banding).
+  {
+    QuadBatcher gb; gb.gradient({0,0,1280,720},theme::kBgTop,theme::kBgBottom);
+    auto v=gb.buildVertices();
+    CHECK(v.size()==6);
+    CHECK(v[0].r!=v[2].r||v[0].g!=v[2].g||v[0].b!=v[2].b);
+    CHECK(near(v[0].b,((theme::kBgTop&0xFF)/255.0f),0.01f));
+    CHECK(near(v[2].b,((theme::kBgBottom&0xFF)/255.0f),0.01f));
+  }
+  // Capa procedural: cor estavel, variada, inicial certa.
+  {
+    std::set<std::uint32_t> colors;
+    for(const Game& g:fakeCatalog()){
+      colors.insert(coverColor(g));
+      CHECK(coverColor(g)==coverColor(g));
+      CHECK(coverColorLight(g)!=coverColor(g));
+    }
+    CHECK(colors.size()>=6);
+    CHECK(coverInitial("Forza Motorsport 4")=="F");
+    CHECK(coverInitial("  limbo")=="L");
+    CHECK(coverInitial("")=="?");
+  }
+  // Navegacao vertical: desce p/ Favoritos, sobe, clamp de coluna
+  // com memoria, bordas, repeat segurando e rolagem acompanhando.
+  {
+    NavState n; std::vector<int> rows={8,4,12};
+    PadState down; down.down=true; PadState up; up.up=true;
+    PadState right; right.right=true; PadState none;
+    navigate(n,down,rows,12); CHECK(n.row==1);       // Favoritos
+    navigate(n,none,rows,12);
+    navigate(n,up,rows,12); CHECK(n.row==0);
+    navigate(n,none,rows,12);
+    navigate(n,up,rows,12); CHECK(n.row==0);         // borda superior
+    for(int i=0;i<7;i++){ navigate(n,right,rows,12);
+                          navigate(n,none,rows,12); }
+    CHECK(n.col==7);
+    navigate(n,down,rows,12);                        // fileira menor
+    CHECK(n.row==1&&n.col==3);                       // clamp
+    navigate(n,none,rows,12);
+    navigate(n,up,rows,12);
+    CHECK(n.row==0&&n.col==7);                       // coluna lembrada
+    navigate(n,none,rows,12);
+    navigate(n,down,rows,12); navigate(n,none,rows,12);
+    navigate(n,down,rows,12); CHECK(n.row==2);
+    for(int i=0;i<60;i++) navigate(n,none,rows,12);
+    CHECK(near(n.scroll,scrollTargetForNavRow(2),0.6f));
+    CHECK(n.scroll>200);                             // rolou p/ caber
+    navigate(n,none,rows,12);
+    navigate(n,down,rows,12); CHECK(n.row==2);       // borda inferior
+    // Repeat: segurar direita anda mais de uma casa sem soltar.
+    NavState n2;
+    for(int i=0;i<40;i++) navigate(n2,right,rows,12);
+    CHECK(n2.col>=3);
+    // Botao nao repete: segurar A lanca uma vez so.
+    NavState n3; PadState a; a.a=true; int launches=0;
+    for(int i=0;i<40;i++) if(navigate(n3,a,rows,12).launch) launches++;
+    CHECK(launches==1);
+  }
   if(failures){ std::printf("%d teste(s) falharam\n",failures); return 1; }
   std::printf("todos os testes passaram\n");
   return 0;

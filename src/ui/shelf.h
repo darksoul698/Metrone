@@ -21,5 +21,11 @@ std::vector<TilePlacement> layoutBlocks(const std::vector<int>& spans,
                                         int focusIndex,
                                         const std::vector<float>& focusAnims);
 float rowStepY(const RowConfig& cfg);      // reserva + altura do bloco
+float rowTileH(const RowConfig& cfg,bool mainRow);
+// Baseline do titulo: SEMPRE acima dos tiles da propria fileira.
+float rowTitleBaseline(float baseY,float tileH);
+// Fileira inteira (titulo+tiles) dentro do canvas? Fileira fora
+// nao desenha nada: titulo orfao espiando embaixo era o defeito.
+bool rowFullyVisible(float baseY,float tileH);
 float scrollTargetForRow(int row,const std::vector<RowConfig>& rows);
 } // namespace metrone
