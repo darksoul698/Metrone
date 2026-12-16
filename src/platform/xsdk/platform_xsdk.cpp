@@ -116,6 +116,11 @@ class XsdkPlatform : public IPlatform {
                           (std::uint32_t)(count*sizeof(QuadVertex)));
     // Desenha em sequencia agrupando corridas do mesmo textureId
     // (ordem do pintor preservada; 6 vertices por quad).
+    if(frameLog_<3) xsdk_log_write(
+      "metrone: draw verts=%u quads=%u texturas=%u",
+      (unsigned)count,(unsigned)quads.size(),
+      (unsigned)textures_.size());
+    frameLog_++;
     std::size_t quadCount=count/6;
     if(quadCount>quads.size()) quadCount=quads.size();
     std::size_t i=0;
@@ -188,6 +193,8 @@ class XsdkPlatform : public IPlatform {
                                  XSDK_CHANNEL_ONE,XSDK_CHANNEL_RED};
       xsdk_texture_swizzle(tex.get(),sw);
     }
+    xsdk_log_write("metrone: textura %dx%d alphaOnly=%d id=%u",
+                   w,h,(int)alphaOnly,(unsigned)textures_.size());
     xsdk_texture_upload(tex.get(),0,pixels,
                         (std::uint32_t)(alphaOnly?w:w*4));
     xsdk_gpu_invalidate(tex->address,tex->size_bytes);
@@ -200,6 +207,7 @@ class XsdkPlatform : public IPlatform {
   std::uint32_t frameAddr_=0;
   bool textOpen_=false;
   int whiteId_=-1;
+  int frameLog_=0;
   XsdkSamplerState sampler_{};
   XsdkBlendState blend_{};
   std::vector<std::unique_ptr<XsdkTexture>> textures_;

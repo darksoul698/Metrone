@@ -34,6 +34,7 @@ struct Config {
   std::map<std::string,std::string> retroCores;  // retro_core_<sistema>
   // Importador Series360 somente-leitura; vazio = desligado.
   std::string importSeries360;
+  bool debugVisual=false;  // debug_visual=1: tela de teste geometria/texto
 };
 // Texto chave=valor (config.ini proprio, editavel via FTP).
 // Parse tolerante: chave desconhecida e ignorada; valor invalido mantem

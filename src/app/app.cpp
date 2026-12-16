@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include <cstdio>
 #include "theme/theme.h"
 #include "ui/grid.h"
 #include "render/text.h"
@@ -28,6 +29,10 @@ bool App::init(){
   const Font& font=assets_.font();
   fontTextureId_=platform_.uploadTexture(font.atlasW,font.atlasH,true,
                                          font.atlas.data());
+  std::printf("metrone: fonte %s atlas %dx%d subfontes=%u textura=%d\n",
+              assets_.fontFromFile()?"do arquivo":"FALLBACK (sem assets?)",
+              font.atlasW,font.atlasH,(unsigned)font.subfonts.size(),
+              fontTextureId_);
   return true;
 }
 static int bannerTexture(IPlatform& platform,Assets& assets,
@@ -85,9 +90,17 @@ void App::frame(const PadState&){
   // Fundo: arte do jogo em foco (M3: textura real) com zoom lento.
   batch.image({0,0,th::kCanvasW,th::kCanvasH},-1,wallpaper_.uv(),
               wallpaper_.fade());
-  if(nav_.screen==Screen::Library) drawLibrary(batch);
+  if(config_.debugVisual) drawDebug(batch);
+  else if(nav_.screen==Screen::Library) drawLibrary(batch);
   else drawHome(batch);
   platform_.drawQuads(batch.buildVertices(),batch.quads());
+  // Texto reserva do xsdk: se a fonte .bin nao carregou (pasta sem
+  // assets), a dash continua legivel em vez de blocos sem nome.
+  if(config_.debugVisual||!assets_.fontFromFile()){
+    platform_.drawText(16,16,2,0xFFFFFFFFu,"METRONE");
+    platform_.drawText(16,64,1,0xFFFFFF00u,
+        assets_.fontFromFile()?"fonte .bin OK":"FONTE FALLBACK: confira assets/fontes/");
+  }
 }
 void App::drawHome(QuadBatcher& batch){
   float baseY=th::kMainRowBaseY-nav_.scroll;
@@ -114,6 +127,10 @@ void App::drawHome(QuadBatcher& batch){
         batch.image({t.rect.x,t.rect.y,bw,t.rect.h},tex,{0,0,1,1},
                     1.0f,th::kCornerRadius);
       }
+      if(t.index<(int)games.size())
+        drawTextQuads(batch,assets_.font(),15,games[t.index].name,
+                      t.rect.x+10,t.rect.bottom()-12,0xFFFFFFFFu,
+                      fontTextureId_);
       // Titulo do jogo em foco, com a fonte .bin externa
       if(visibleRow==nav_.row&&t.index==nav_.col&&
          t.index<(int)games.size())
@@ -132,5 +149,18 @@ void App::drawLibrary(QuadBatcher& batch){
     batch.solid(cell,th::kAccents[config_.accentIndex].dark,
                 th::kCornerRadius);
   }
+}
+void App::drawDebug(QuadBatcher& batch){
+  // Geometria conhecida: se isto nao aparecer como retangulos, o
+  // problema e geometria/shader; se aparecer sem texto, e fonte/atlas.
+  batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xFF202830u);
+  batch.solid({69,120,300,180},0xFFE5343Cu,4);
+  batch.solid({400,120,300,180},0xFF2F8CF0u,4);
+  batch.solid({731,120,300,180},0xFF43943Fu,4);
+  batch.solid({69,340,962,60},0xFFFFFFFFu,4);
+  drawTextQuads(batch,assets_.font(),44,"Metrone AaBbCc 123",
+                69,500,0xFFFFFFFFu,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),22,"Continuar jogando",
+                69,560,0xFFFFFF00u,fontTextureId_);
 }
 } // namespace metrone

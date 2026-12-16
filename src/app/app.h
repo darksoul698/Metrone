@@ -19,6 +19,7 @@ class App {
   void frame(const PadState& pad);
   void drawHome(QuadBatcher& batch);
   void drawLibrary(QuadBatcher& batch);
+  void drawDebug(QuadBatcher& batch);
   IPlatform& platform_;
   Config config_;
   GameList catalog_;
