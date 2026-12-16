@@ -12,7 +12,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_main.cpp \
   src/ui/shelf.cpp src/ui/grid.cpp src/ui/wallpaper.cpp \
   src/ui/screens.cpp src/system/system_ui.cpp \
   src/system/settings_menu.cpp src/retro/systems.cpp \
-  src/retro/retro.cpp src/app/app.cpp \
+  src/retro/retro.cpp src/paths/state.cpp src/app/app.cpp \
   -o /tmp/metrone_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_update.cpp \
   src/config/config.cpp src/config/layout.cpp \
@@ -32,8 +32,18 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_retro.cpp \
   src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
   src/retro/systems.cpp src/retro/retro.cpp \
   -o /tmp/metrone_retro_tests
+g++ -std=c++17 -Wall -Wextra -Isrc tests/test_paths.cpp \
+  src/config/config.cpp src/config/layout.cpp \
+  src/data/catalog.cpp src/paths/state.cpp \
+  -o /tmp/metrone_paths_tests
+/tmp/metrone_paths_tests
 /tmp/metrone_tests
 /tmp/metrone_update_tests
 /tmp/metrone_assets_tests
 /tmp/metrone_system_tests
 /tmp/metrone_retro_tests
+g++ -std=c++17 -Wall -Wextra -Isrc tests/test_paths.cpp \
+  src/config/config.cpp src/config/layout.cpp \
+  src/data/catalog.cpp src/paths/state.cpp \
+  -o /tmp/metrone_paths_tests
+/tmp/metrone_paths_tests

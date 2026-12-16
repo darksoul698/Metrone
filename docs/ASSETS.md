@@ -26,6 +26,10 @@ game:\assets\sons\padrao\confirmar.wav
 game:\assets\sons\padrao\voltar.wav
 game:\capas\                            cache de capas (M3, MTBX)
 game:\fundos\                           cache de fundos (M3, MTBX)
+game:\cache\                            assinaturas/cache (preguiçoso)
+game:\config.ini                        config única (raiz)
+game:\colecoes.txt  recentes.txt  tempo.txt  pastas.txt  nomes.txt
+game:\metrone.log   retorno.txt         log e marcador de retorno
 ```
 
 No repositório, a mesma árvore fica em `assets/`, `capas/`, `fundos/`
@@ -123,8 +127,10 @@ o empacotador de fonte gera atlas sintético de teste e avisa.
 ## Relação com OTA
 
 Assets atualizam **separados do `.xex`**: uma release pode trazer só
-`assets/` novo (fonte/faixas/sons) sem trocar o executável, e o OTA
-do executável não apaga `assets/`, `capas/` nem `fundos/`. Como o
+`assets/` novo (fonte/faixas/sons) sem trocar o executável. O OTA só
+troca `default.xex` e `assets\`; preserva `config.ini`, o estado
+`.txt` da raiz e os caches `capas\`, `fundos\` e `cache\`
+(regra testada em `otaMayReplacePath()`, ver `docs/OTA.md`). Como o
 loader tem fallback, asset novo incompatível degrada para o
 placeholder em vez de quebrar a dash — mas confira o hash do pacote
 de assets na release do mesmo jeito que o do `.xex` (docs/OTA.md).

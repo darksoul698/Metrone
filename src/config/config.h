@@ -32,6 +32,8 @@ struct Config {
   std::string retroArch="game:/retro/retroarch.xex";
   bool retroDownloadCovers=false;  // nunca baixar capa sem o dono ligar
   std::map<std::string,std::string> retroCores;  // retro_core_<sistema>
+  // Importador Series360 somente-leitura; vazio = desligado.
+  std::string importSeries360;
 };
 // Texto chave=valor (config.ini proprio, editavel via FTP).
 // Parse tolerante: chave desconhecida e ignorada; valor invalido mantem

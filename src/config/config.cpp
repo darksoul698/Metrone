@@ -84,6 +84,7 @@ Config parseConfig(const std::string& text){
     else if(k=="faixa"&&has) c.showBanner=n!=0;
     else if(k=="faixa_variante"&&(v=="auto"||v=="360"||v=="xbla"||
              v=="indie"||v=="xbox"||v=="homebrew")) c.bannerVariant=v;
+    else if(k=="importar_series360") c.importSeries360=v;
     else if(k=="retro_ativado"&&has) c.retroEnabled=n!=0;
     else if(k=="retro_pasta_base"&&!v.empty()) c.retroBase=v;
     else if(k=="retro_retroarch"&&!v.empty()) c.retroArch=v;
@@ -119,6 +120,7 @@ std::string serializeConfig(const Config& c){
   o<<"fonte_hd="<<(c.hdFont?1:0)<<"\n";
   o<<"faixa="<<(c.showBanner?1:0)<<"\n";
   o<<"faixa_variante="<<c.bannerVariant<<"\n";
+  o<<"importar_series360="<<c.importSeries360<<"\n";
   o<<"retro_ativado="<<(c.retroEnabled?1:0)<<"\n";
   o<<"retro_pasta_base="<<c.retroBase<<"\n";
   o<<"retro_retroarch="<<c.retroArch<<"\n";

@@ -13,6 +13,8 @@ struct Game {
   bool favorite=false, hidden=false, pinned=false;
   int lastPlayedRank=0;        // menor = mais recente (0 = nunca)
   int playCount=0;
+  std::uint64_t playSeconds=0;  // tempo.txt
+  std::vector<int> collectionIds;  // colecoes.txt
   std::uint64_t sizeBytes=0;
   bool hasCover=false, hasBackground=false;
   // Retrogame (platform=Retro, docs/RETRO.md): sistema libretro,

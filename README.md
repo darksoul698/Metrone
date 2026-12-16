@@ -39,13 +39,29 @@ src/assets/             fonte/faixas .bin externos, fallback (docs/ASSETS.md)
 src/update/             OTA via GitHub Releases + BearSSL (docs/OTA.md)
 src/system/             telas originais via XAM, estagio 2 (docs/XAM-CONFIG.md)
 src/retro/              retrogames na biblioteca, libretro (docs/RETRO.md)
+src/paths/              layout da pasta, estado .txt, importador Series360
 src/app/                estado, navegação e loop
 shaders/                GLSL p/ xsdk (quad.vert/frag, bg.frag)
-assets/                 fontes/faixas/sons .bin ao lado do .xex
-capas/ fundos/          cache de arte (M3)
+assets/                 fontes/faixas/icones/sons (OTA pode trocar)
+capas/ fundos/ cache/   cache por TitleID (OTA nunca apaga)
+config.ini + *.txt      estado legivel na raiz (colecoes/recentes/...)
 tools/                  pack_font/pack_banner/make_assets/check_sizes
 tests/                  testes da lógica portável (g++ no Linux)
 ```
+
+## Layout no console
+
+Pasta única autossuficiente (ex. `Hdd1:\apps\Metrone\`), adotada do
+mapeamento em `docs/ESTRUTURA-SERIES360.md`: `default.xex`,
+`config.ini` e estado `.txt` legível na raiz (`colecoes.txt`,
+`recentes.txt`, `tempo.txt`, `pastas.txt`, `nomes.txt` — criados só
+quando a função é usada), `assets\fontes|faixas|icones|sons`
+substituíveis pelo OTA e cache `capas\`/`fundos\`/`cache\` que o OTA
+nunca apaga. Sem segredo em texto puro. Importador opcional
+somente-leitura do Series360: `importar_series360=<pasta>` no
+`config.ini` (vazio = desligado) mescla coleções/recentes/tempo/
+pastas/nomes e chaves equivalentes, sem escrever na pasta dele e sem
+importar capas/fundos/assets dele.
 
 ## Compilar
 

@@ -1,6 +1,7 @@
 #include "data/catalog.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 namespace metrone {
 GameList sortGames(GameList g,SortMode m){
   std::sort(g.begin(),g.end(),[m](const Game& a,const Game& b){
@@ -28,10 +29,17 @@ GameList selectRow(const GameList& all,const RowConfig& cfg){
       case RowSource::Platform:
         keep=!g.hidden&&cfg.key==std::to_string((int)g.platform); break;
       case RowSource::Collection:
-        // "retro" = todos retrogames; "retro:<sistema>" = um sistema.
-        // Outras colecoes do dono: M3.
-        keep=!g.hidden&&g.platform==Platform::Retro&&
-             (cfg.key=="retro"||cfg.key=="retro:"+g.systemId);
+        // "retro[:<sistema>]" ou id numerico de colecoes.txt.
+        if(cfg.key=="retro"||cfg.key.rfind("retro:",0)==0)
+          keep=!g.hidden&&g.platform==Platform::Retro&&
+               (cfg.key=="retro"||cfg.key=="retro:"+g.systemId);
+        else {
+          int id=std::atoi(cfg.key.c_str());
+          keep=(id==999||!g.hidden)&&
+               std::find(g.collectionIds.begin(),
+                         g.collectionIds.end(),id)!=
+                   g.collectionIds.end();
+        }
         break;
       default: keep=!g.hidden; break; // categoria/pasta: M3
     }

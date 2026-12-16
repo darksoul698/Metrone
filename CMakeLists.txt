@@ -31,6 +31,7 @@ set(PORTABLE_SOURCES
   src/system/settings_menu.cpp
   src/retro/systems.cpp
   src/retro/retro.cpp
+  src/paths/state.cpp
   src/app/app.cpp)
 add_library(metrone_core STATIC ${PORTABLE_SOURCES})
 target_include_directories(metrone_core PUBLIC src)
@@ -62,4 +63,7 @@ else()
   add_executable(metrone_update_tests tests/test_update.cpp)
   target_link_libraries(metrone_update_tests PRIVATE metrone_core)
   add_test(NAME metrone_update_tests COMMAND metrone_update_tests)
+  add_executable(metrone_paths_tests tests/test_paths.cpp)
+  target_link_libraries(metrone_paths_tests PRIVATE metrone_core)
+  add_test(NAME metrone_paths_tests COMMAND metrone_paths_tests)
 endif()

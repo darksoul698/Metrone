@@ -6,6 +6,7 @@
 #include "render/quad_batcher.h"
 #include "ui/screens.h"
 #include "ui/wallpaper.h"
+#include "paths/state.h"
 #include "system/system_ui.h"
 #include <map>
 namespace metrone {
@@ -25,6 +26,9 @@ class App {
   Wallpaper wallpaper_;
   StubSystemUi systemUi_;  // estagio 2: backend XAM via xsdk
   Assets assets_;                 // fonte/faixas .bin externos
+  StdStateFiles files_;
+  StateStore store_{files_};
+  UserState state_;
   int fontTextureId_=-1;
   std::map<std::string,int> bannerTextureIds_;
 };

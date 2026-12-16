@@ -8,7 +8,22 @@ namespace metrone {
 namespace th=theme;
 bool App::init(){
   catalog_=fakeCatalog();  // M3: varredura real + Aurora
-  // TODO: ler game:/config.ini via platform/files e parseConfig()
+  std::string text;
+  if(files_.readText(store_.paths().config(),text))
+    config_=parseConfig(text);
+  state_=store_.load();  // ausente = vazio; nada e criado no boot
+  if(importSeries360(files_,store_.paths(),config_.importSeries360,
+                     state_,config_)){
+    // So grava categoria que ganhou conteudo (criacao preguicosa).
+    if(!state_.collections.empty()) store_.saveCollections(state_);
+    if(!state_.recents.empty()) store_.saveRecents(state_);
+    if(!state_.playSeconds.empty()) store_.savePlayTime(state_);
+    if(!state_.scanFolders.empty()) store_.saveScanFolders(state_);
+    if(!state_.names.empty()) store_.saveNames(state_);
+    files_.writeText(store_.paths().config(),
+                     serializeConfig(config_));
+  }
+  applyState(catalog_,state_);
   assets_.loadFont(config_);   // fallback embutido se faltar
   const Font& font=assets_.font();
   fontTextureId_=platform_.uploadTexture(font.atlasW,font.atlasH,true,
@@ -51,8 +66,14 @@ int App::run(){
       activateSettingsItem(res.settingsActivate,systemUi_,uiResult);
     }
     if(res.launch&&res.launchIndex>=0&&
-       res.launchIndex<(int)catalog_.size())
-      platform_.launchTitle(catalog_[res.launchIndex].path);
+       res.launchIndex<(int)catalog_.size()){
+      const Game& g=catalog_[res.launchIndex];
+      if(g.titleId){
+        state_.recents.push_back({g.titleId,platform_.nowMs()});
+        store_.saveRecents(state_);  // recentes.txt nasce no uso
+      }
+      platform_.launchTitle(g.path);
+    }
     if(!platform_.beginFrame()) return 1;
     frame(pad);
     platform_.endFrame();

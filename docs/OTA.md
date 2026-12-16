@@ -47,6 +47,13 @@ idle → checking → available → downloading → verifying → ready
 - Nunca atualiza durante jogo; aplicar pede confirmação sempre.
 - Falha em qualquer etapa deixa o `default.xex` atual intacto:
   o novo só entra por rename depois de gravado e verificado.
+- **Preservação de estado (layout adotado, `docs/ESTRUTURA-SERIES360.md`):**
+  o OTA só pode trocar `default.xex` (+ `.new`/`.bak`/marcador) e
+  arquivos sob `assets\`. Nunca apaga nem sobrescreve `config.ini`,
+  estado `.txt` da raiz (`colecoes.txt`, `recentes.txt`, `tempo.txt`,
+  `pastas.txt`, `nomes.txt`, `retorno.txt`, `metrone.log`), nem os
+  caches `capas\`, `fundos\` e `cache\`. A regra é código testado:
+  `otaMayReplacePath()` em `src/paths/state.cpp`.
 
 ## Configuração (`config.ini`)
 
