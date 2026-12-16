@@ -1,0 +1,13 @@
+build/
+*.xex
+*.log
+config.ini
+capas/*.bin
+fundos/*.bin
+__pycache__/
+build-xsdk/
+dist/
+assets/**/*.bin
+assets/**/*.wav
+assets/**/*.png
+*.muse-github-snapshot-sync.json

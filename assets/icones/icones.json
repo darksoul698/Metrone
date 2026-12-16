@@ -1,0 +1,2003 @@
+{
+ "codepoint_base": "0xe000",
+ "icons": {
+  "home": {
+   "codepoint": "0xe000",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     0,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     0,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "home_filled": {
+   "codepoint": "0xe001",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     34,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     50,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "search": {
+   "codepoint": "0xe002",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     68,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     100,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "search_filled": {
+   "codepoint": "0xe003",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     102,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     150,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "library": {
+   "codepoint": "0xe004",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     136,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     200,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "library_filled": {
+   "codepoint": "0xe005",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     170,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     250,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "apps": {
+   "codepoint": "0xe006",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     204,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     300,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "apps_filled": {
+   "codepoint": "0xe007",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     238,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     350,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "store": {
+   "codepoint": "0xe008",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     272,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     400,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "store_filled": {
+   "codepoint": "0xe009",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     306,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     450,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "settings": {
+   "codepoint": "0xe00a",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     340,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     500,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "settings_filled": {
+   "codepoint": "0xe00b",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     374,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     550,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "person": {
+   "codepoint": "0xe00c",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     408,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     600,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "person_filled": {
+   "codepoint": "0xe00d",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     442,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     650,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "wifi": {
+   "codepoint": "0xe00e",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     476,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     700,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "wifi_filled": {
+   "codepoint": "0xe00f",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     510,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     750,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "power": {
+   "codepoint": "0xe010",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     544,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     800,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "power_filled": {
+   "codepoint": "0xe011",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     578,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     850,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "download": {
+   "codepoint": "0xe012",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     612,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     900,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "download_filled": {
+   "codepoint": "0xe013",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     646,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     950,
+     136,
+     48,
+     48
+    ]
+   }
+  },
+  "star": {
+   "codepoint": "0xe014",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     680,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     0,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "star_filled": {
+   "codepoint": "0xe015",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     714,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     50,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "folder": {
+   "codepoint": "0xe016",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     748,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     100,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "folder_filled": {
+   "codepoint": "0xe017",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     782,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     150,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "storage": {
+   "codepoint": "0xe018",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     816,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     200,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "storage_filled": {
+   "codepoint": "0xe019",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     850,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     250,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "xbox_controller": {
+   "codepoint": "0xe01a",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     884,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     300,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "xbox_controller_filled": {
+   "codepoint": "0xe01b",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     918,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     350,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "clock": {
+   "codepoint": "0xe01c",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     952,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     400,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "clock_filled": {
+   "codepoint": "0xe01d",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     986,
+     0,
+     32,
+     32
+    ],
+    "48": [
+     450,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "history": {
+   "codepoint": "0xe01e",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     0,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     500,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "history_filled": {
+   "codepoint": "0xe01f",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     34,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     550,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "thermometer": {
+   "codepoint": "0xe020",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     68,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     600,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "thermometer_filled": {
+   "codepoint": "0xe021",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     102,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     650,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "play": {
+   "codepoint": "0xe022",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     136,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     700,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "play_filled": {
+   "codepoint": "0xe023",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     170,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     750,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "pin": {
+   "codepoint": "0xe024",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     204,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     800,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "pin_filled": {
+   "codepoint": "0xe025",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     238,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     850,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "eye": {
+   "codepoint": "0xe026",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     272,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     900,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "eye_filled": {
+   "codepoint": "0xe027",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     306,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     950,
+     186,
+     48,
+     48
+    ]
+   }
+  },
+  "eye_off": {
+   "codepoint": "0xe028",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     340,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     0,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "eye_off_filled": {
+   "codepoint": "0xe029",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     374,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     50,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "lock": {
+   "codepoint": "0xe02a",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     408,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     100,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "lock_filled": {
+   "codepoint": "0xe02b",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     442,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     150,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "checkmark": {
+   "codepoint": "0xe02c",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     476,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     200,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "checkmark_filled": {
+   "codepoint": "0xe02d",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     510,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     250,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "dismiss": {
+   "codepoint": "0xe02e",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     544,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     300,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "dismiss_filled": {
+   "codepoint": "0xe02f",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     578,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     350,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "chevron_down": {
+   "codepoint": "0xe030",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     612,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     400,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "chevron_down_filled": {
+   "codepoint": "0xe031",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     646,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     450,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "chevron_up": {
+   "codepoint": "0xe032",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     680,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     500,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "chevron_up_filled": {
+   "codepoint": "0xe033",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     714,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     550,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "chevron_left": {
+   "codepoint": "0xe034",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     748,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     600,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "chevron_left_filled": {
+   "codepoint": "0xe035",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     782,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     650,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "chevron_right": {
+   "codepoint": "0xe036",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     816,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     700,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "chevron_right_filled": {
+   "codepoint": "0xe037",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     850,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     750,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "more": {
+   "codepoint": "0xe038",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     884,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     800,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "more_filled": {
+   "codepoint": "0xe039",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     918,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     850,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "sign_out": {
+   "codepoint": "0xe03a",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     952,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     900,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "sign_out_filled": {
+   "codepoint": "0xe03b",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     986,
+     34,
+     32,
+     32
+    ],
+    "48": [
+     950,
+     236,
+     48,
+     48
+    ]
+   }
+  },
+  "refresh": {
+   "codepoint": "0xe03c",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     0,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     0,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "refresh_filled": {
+   "codepoint": "0xe03d",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     34,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     50,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "image": {
+   "codepoint": "0xe03e",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     68,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     100,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "image_filled": {
+   "codepoint": "0xe03f",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     102,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     150,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "color": {
+   "codepoint": "0xe040",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     136,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     200,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "color_filled": {
+   "codepoint": "0xe041",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     170,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     250,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "text_font": {
+   "codepoint": "0xe042",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     204,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     300,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "text_font_filled": {
+   "codepoint": "0xe043",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     238,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     350,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "trophy": {
+   "codepoint": "0xe044",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     272,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     400,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "trophy_filled": {
+   "codepoint": "0xe045",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     306,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     450,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "cloud": {
+   "codepoint": "0xe046",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     340,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     500,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "cloud_filled": {
+   "codepoint": "0xe047",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     374,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     550,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "usb": {
+   "codepoint": "0xe048",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     408,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     600,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "usb_filled": {
+   "codepoint": "0xe049",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     442,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     650,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "volume": {
+   "codepoint": "0xe04a",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     476,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     700,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "volume_filled": {
+   "codepoint": "0xe04b",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     510,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     750,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "brightness": {
+   "codepoint": "0xe04c",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     544,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     800,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "brightness_filled": {
+   "codepoint": "0xe04d",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     578,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     850,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "games": {
+   "codepoint": "0xe04e",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     612,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     900,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "games_filled": {
+   "codepoint": "0xe04f",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     646,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     950,
+     286,
+     48,
+     48
+    ]
+   }
+  },
+  "heart": {
+   "codepoint": "0xe050",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     680,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     0,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "heart_filled": {
+   "codepoint": "0xe051",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     714,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     50,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "delete": {
+   "codepoint": "0xe052",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     748,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     100,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "delete_filled": {
+   "codepoint": "0xe053",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     782,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     150,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "edit": {
+   "codepoint": "0xe054",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     816,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     200,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "edit_filled": {
+   "codepoint": "0xe055",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     850,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     250,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "add": {
+   "codepoint": "0xe056",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     884,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     300,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "add_filled": {
+   "codepoint": "0xe057",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     918,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     350,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "info": {
+   "codepoint": "0xe058",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     952,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     400,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "info_filled": {
+   "codepoint": "0xe059",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     986,
+     68,
+     32,
+     32
+    ],
+    "48": [
+     450,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "warning": {
+   "codepoint": "0xe05a",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     0,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     500,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "warning_filled": {
+   "codepoint": "0xe05b",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     34,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     550,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "globe": {
+   "codepoint": "0xe05c",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     68,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     600,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "globe_filled": {
+   "codepoint": "0xe05d",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     102,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     650,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "language": {
+   "codepoint": "0xe05e",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     136,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     700,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "language_filled": {
+   "codepoint": "0xe05f",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     170,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     750,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "battery": {
+   "codepoint": "0xe060",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     204,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     800,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "battery_filled": {
+   "codepoint": "0xe061",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     238,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     850,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "bluetooth": {
+   "codepoint": "0xe062",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     272,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     900,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "bluetooth_filled": {
+   "codepoint": "0xe063",
+   "origin": "fluent",
+   "rects": {
+    "32": [
+     306,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     950,
+     336,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_a": {
+   "codepoint": "0xe064",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     340,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     0,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_b": {
+   "codepoint": "0xe065",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     374,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     50,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_x": {
+   "codepoint": "0xe066",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     408,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     100,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_y": {
+   "codepoint": "0xe067",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     442,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     150,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_lb": {
+   "codepoint": "0xe068",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     476,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     200,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_rb": {
+   "codepoint": "0xe069",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     510,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     250,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_lt": {
+   "codepoint": "0xe06a",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     544,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     300,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_rt": {
+   "codepoint": "0xe06b",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     578,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     350,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_view": {
+   "codepoint": "0xe06c",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     612,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     400,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_menu": {
+   "codepoint": "0xe06d",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     646,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     450,
+     386,
+     48,
+     48
+    ]
+   }
+  },
+  "btn_guide": {
+   "codepoint": "0xe06e",
+   "origin": "proprio",
+   "rects": {
+    "32": [
+     680,
+     102,
+     32,
+     32
+    ],
+    "48": [
+     500,
+     386,
+     48,
+     48
+    ]
+   }
+  }
+ }
+}

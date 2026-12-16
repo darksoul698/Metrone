@@ -1,0 +1,17 @@
+#pragma once
+// Texto a partir da fonte .bin externa: cada glifo vira um quad
+// texturizado do atlas A8 (textureId do atlas, upload na platform).
+#include <cstdint>
+#include <string>
+#include "assets/font.h"
+#include "render/quad_batcher.h"
+namespace metrone {
+// Largura em pixels do texto no tamanho nominal (escala 1 = nominal).
+float measureText(const Font& font,int nominal,const std::string& utf8,
+                  float scale=1.0f);
+// Desenha com baseline em y. Retorna a largura desenhada.
+float drawTextQuads(QuadBatcher& batch,const Font& font,int nominal,
+                    const std::string& utf8,float x,float baselineY,
+                    std::uint32_t argb,int atlasTextureId,
+                    float scale=1.0f);
+} // namespace metrone

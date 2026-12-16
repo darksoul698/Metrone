@@ -1,0 +1,31 @@
+#pragma once
+#include "assets/assets.h"
+#include "config/config.h"
+#include "data/catalog.h"
+#include "platform/platform.h"
+#include "render/quad_batcher.h"
+#include "ui/screens.h"
+#include "ui/wallpaper.h"
+#include "system/system_ui.h"
+#include <map>
+namespace metrone {
+class App {
+ public:
+  explicit App(IPlatform& platform):platform_(platform){}
+  bool init();        // config + catalogo (M1: dados falsos)
+  int run();          // loop principal; sai no Back da home
+ private:
+  void frame(const PadState& pad);
+  void drawHome(QuadBatcher& batch);
+  void drawLibrary(QuadBatcher& batch);
+  IPlatform& platform_;
+  Config config_;
+  GameList catalog_;
+  NavState nav_;
+  Wallpaper wallpaper_;
+  StubSystemUi systemUi_;  // estagio 2: backend XAM via xsdk
+  Assets assets_;                 // fonte/faixas .bin externos
+  int fontTextureId_=-1;
+  std::map<std::string,int> bannerTextureIds_;
+};
+} // namespace metrone

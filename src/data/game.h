@@ -1,0 +1,23 @@
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+namespace metrone {
+enum class Platform { Xbox360, Xbla, Indie, XboxOriginal, Homebrew, App,
+                      Retro };
+struct Game {
+  std::uint32_t titleId=0;
+  std::string name;
+  std::string path;            // pasta ou .xex
+  Platform platform=Platform::Xbox360;
+  bool favorite=false, hidden=false, pinned=false;
+  int lastPlayedRank=0;        // menor = mais recente (0 = nunca)
+  int playCount=0;
+  std::uint64_t sizeBytes=0;
+  bool hasCover=false, hasBackground=false;
+  // Retrogame (platform=Retro, docs/RETRO.md): sistema libretro,
+  // core resolvido e arte do cache de thumbnails, se houver.
+  std::string systemId, corePath, coverPath, backgroundPath;
+};
+using GameList = std::vector<Game>;
+} // namespace metrone

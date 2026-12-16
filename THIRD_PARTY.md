@@ -1,0 +1,17 @@
+# Créditos de terceiros
+
+## Fluent UI System Icons
+
+Ícones da interface (`assets/icones-src/fluent/`, rasterizados em
+`assets/icones/icones.bin`) são dos Fluent UI System Icons, da
+Microsoft, sob licença MIT. Texto completo em
+`assets/icones-src/fluent/LICENSE`; o aviso de copyright e a licença
+devem acompanhar qualquer redistribuição dos ícones ou do atlas.
+
+    Fluent UI System Icons
+    Copyright (c) 2020 Microsoft Corporation
+    https://github.com/microsoft/fluentui-system-icons
+    Licença: MIT
+
+Os glifos de botões Xbox em `assets/icones-src/proprios/` são arte
+própria do Metrone.
