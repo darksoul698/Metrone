@@ -51,7 +51,7 @@ idle → checking → available → downloading → verifying → ready
 ## Configuração (`config.ini`)
 
 ```ini
-ota_repo=darksoul698/Metronone
+ota_repo=darksoul698/Metrone
 ota_canal=stable        ; ou beta
 ota_automatico=0        ; 1 = baixa sozinho, aplicar continua manual
 ```
@@ -64,7 +64,7 @@ sha256sum Metrone.xex > Metrone.xex.sha256
 # 2. sobe a versao em src/update/version.h (appVersion)
 # 3. cria a release no GitHub com os dois assets
 gh release create v0.2.0 Metrone.xex Metrone.xex.sha256 \
-  --repo darksoul698/Metronone --notes "o que mudou"
+  --repo darksoul698/Metrone --notes "o que mudou"
 # beta: acrescentar --prerelease
 ```
 

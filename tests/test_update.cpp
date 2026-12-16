@@ -74,7 +74,7 @@ int main(){
   CHECK(parseConfig(serializeConfig(cfg)).otaRepo=="eu/Metrone");
   // Fluxo feliz: check -> download -> apply -> boot ok
   FakeHttp http; FakeFiles files; FakeLauncher launcher;
-  http.routes[releasesApiUrl("darksoul698/Metronone")]=bytes(json);
+  http.routes[releasesApiUrl("darksoul698/Metrone")]=bytes(json);
   http.routes["https://x/Metrone.xex"]=bytes(payload);
   http.routes["https://x/Metrone.xex.sha256"]=bytes(sha);
   files.fs["game:/default.xex"]=bytes("XEX-VELHO");

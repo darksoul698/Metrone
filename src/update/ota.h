@@ -8,7 +8,7 @@ namespace metrone {
 enum class OtaState { Idle, Checking, Available, Downloading, Verifying,
                       Ready, Applying, Done, Failed };
 struct OtaConfig {
-  std::string repo="darksoul698/Metronone";
+  std::string repo="darksoul698/Metrone";
   OtaChannel channel=OtaChannel::Stable;
   bool automatic=false;   // false = so avisar; true = baixar sozinho
                           // (aplicar continua pedindo confirmacao)

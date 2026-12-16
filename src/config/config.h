@@ -17,7 +17,7 @@ struct Config {
   int screensaverMinutes=0;       // 0 = desligada
   HomeConfig home=presetShelf();
   // OTA via GitHub Releases (docs/OTA.md)
-  std::string otaRepo="darksoul698/Metronone";
+  std::string otaRepo="darksoul698/Metrone";
   int otaChannel=0;          // 0=stable, 1=beta
   bool otaAutomatic=false;   // baixar sozinho (aplicar pede confirmacao)
   // Assets externos .bin (docs/ASSETS.md): fonte/faixa fora do .xex
