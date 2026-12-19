@@ -60,9 +60,10 @@ bool detectMsu1(const std::string& romPath,const FileExists& exists);
 // Auxiliares que nao sao jogo: somem do scanner/biblioteca.
 bool isRetroAuxFile(const std::string& fileName);
 
-// Runner por sistema: salvia_runner.xex no geral, swanstation.xex
-// (PS1) e Harissa64.xex (N64); retro_runner_<sistema> sobrescreve.
-// Nome sem pasta mora em retro_cores_pasta (padrao game:/Cores).
+// Runner por sistema: .xex do core na pasta do Salvia, nomes
+// exatos do dono (Snes9x.xex, pcsxr-360.xex, xbox64.xex...);
+// retro_runner_<sistema> sobrescreve. Nome sem pasta mora em
+// retro_cores_pasta (padrao Hdd1:/Apps/Salvia360).
 std::string resolveRunnerPath(const Config& cfg,
                               const std::string& systemId);
 std::string autobootPath(const Config& cfg);  // <cores>/autoboot.ini

@@ -30,22 +30,49 @@ import s3art
 
 # sistema (pasta no Salvia) -> (nome exibido, core .xex, extensoes)
 # Nomes de core sao os do pacote Salvia; conferir/ajustar com
-# --core-map JSON {"snes": "snes9x.xex", ...} se o pacote diferir.
+# --core-map JSON {"snes": "Snes9x.xex", ...} se o pacote diferir.
 SYSTEMS = {
-    "nes":     ("NES", "nestopia.xex", {"nes", "fds", "unf", "unif", "zip"}),
-    "snes":    ("Super Nintendo", "snes9x.xex",
+    "nes":     ("NES", "Nestopia.xex", {"nes", "fds", "unf", "unif", "zip"}),
+    "snes":    ("Super Nintendo", "Snes9x.xex",
                 {"sfc", "smc", "fig", "gd3", "gd7", "dx2", "bsx", "swc", "zip"}),
-    "genesis": ("Mega Drive", "genesis-plus-gx.xex", {"md", "gen", "smd", "bin", "zip"}),
-    "megadrive": ("Mega Drive", "genesis-plus-gx.xex", {"md", "gen", "smd", "bin", "zip"}),
-    "sms":     ("Master System", "genesis-plus-gx.xex", {"sms", "bms", "sg", "zip"}),
-    "gb":      ("Game Boy", "gambatte.xex", {"gb", "gbc", "zip"}),
+    "genesis": ("Mega Drive", "Genesis-Plus-GX.xex", {"md", "gen", "smd", "bin", "zip"}),
+    "megadrive": ("Mega Drive", "Genesis-Plus-GX.xex", {"md", "gen", "smd", "bin", "zip"}),
+    "sms":     ("Master System", "Genesis-Plus-GX.xex", {"sms", "bms", "sg", "zip"}),
+    "gb":      ("Game Boy", "Gambatte.xex", {"gb", "gbc", "zip"}),
     "gba":     ("Game Boy Advance", "mgba.xex", {"gba", "zip"}),
     "pce":     ("PC Engine", "beetle-pce.xex", {"pce", "zip"}),
-    "psx":     ("PlayStation", "pcsx-rearmed.xex",
+    "psx":     ("PlayStation", "pcsxr-360.xex",
                 {"cue", "chd", "m3u", "pbp", "iso", "img", "mdf", "cbn"}),
-    "n64":     ("Nintendo 64", "mupen64plus.xex", {"n64", "z64", "v64", "zip"}),
-    "fbneo":   ("Arcade", "fbneo.xex", {"zip", "7z"}),
-    "arcade":  ("Arcade", "fbneo.xex", {"zip", "7z"}),
+    "n64":     ("Nintendo 64", "xbox64.xex", {"n64", "z64", "v64", "zip"}),
+    "fbneo":   ("Arcade", "mame-2003-plus.xex", {"zip", "7z"}),
+    "arcade":  ("Arcade", "mame-2003-plus.xex", {"zip", "7z"}),
+    # Pastas reais de roms/ do dono (foto 2026-12-19, 39 pastas).
+    # fbneo/mame2003 -> mame-2003-plus.xex: nao ha fbneo.xex na
+    # pasta dele. Nome de pasta preservado no caminho da ROM
+    # (ex.: roms\Genesis com G maiusculo).
+    "3do":     ("3DO", "3dox.xex", {"cue", "chd", "iso", "bin"}),
+    "amiga500": ("Amiga 500", "puae.xex", {"adf", "hdf", "zip", "lha"}),
+    "amiga1200": ("Amiga 1200", "puae2021.xex", {"adf", "hdf", "zip", "lha"}),
+    "amigacd32": ("Amiga CD32", "puae2021.xex", {"cue", "chd", "iso", "bin"}),
+    "atari800": ("Atari 800", "atari-800.xex", {"atr", "xfd", "atr", "zip", "cas"}),
+    "atari2600": ("Atari 2600", "stella2014.xex", {"a26", "bin", "zip"}),
+    "atari5200": ("Atari 5200", "atari-800.xex", {"a52", "bin", "zip"}),
+    "lynx":    ("Atari Lynx", "beetle-lynx.xex", {"lnx", "zip"}),
+    "c64":     ("Commodore 64", "frodo-c64_sc.xex", {"d64", "t64", "prg", "crt", "zip"}),
+    "cannonball": ("Cannonball", "cannonball.xex", {"zip"}),
+    "dos":     ("DOS", "dosbox-pure.xex", {"zip", "exe", "com", "bat", "iso", "cue"}),
+    "gg":      ("Game Gear", "Genesis-Plus-GX.xex", {"gg", "zip"}),
+    "mame2003": ("Arcade", "mame-2003-plus.xex", {"zip", "7z"}),
+    "megacd":  ("Mega CD", "Genesis-Plus-GX.xex", {"cue", "chd", "iso", "bin", "m3u"}),
+    "msx":     ("MSX", "blueMSX.xex", {"rom", "mx1", "dsk", "zip"}),
+    "msx2":    ("MSX2", "blueMSX.xex", {"rom", "mx2", "dsk", "zip"}),
+    "ngp":     ("Neo Geo Pocket", "beetle-ngp.xex", {"ngp", "ngc", "zip"}),
+    "vb":      ("Virtual Boy", "beetle-vb.xex", {"vb", "zip"}),
+    "wswan":   ("WonderSwan", "beetle-wswan.xex", {"ws", "wsc", "zip"}),
+    "x68000":  ("Sharp X68000", "px68k.xex", {"dim", "img", "d88", "zip", "hdf"}),
+    "scummvm": ("ScummVM", "scummvm.xex", {"zip", "scummvm"}),
+    "doom":    ("Doom", "prboom.xex", {"wad", "zip"}),
+    "quake":   ("Quake", "tyrquake.xex", {"pak", "zip"}),
 }
 TITLE_PREFIX = 0x4D540000  # "MT" + 16 bits de hash
 # Pasta libretro-thumbnails por sistema (convencao do src/retro).
@@ -137,9 +164,22 @@ def plan(roms: Path, core_map: dict):
             if clean.lower() in seen:  # .cue+.bin, discos: um stub so
                 continue
             seen.add(clean.lower())
+            # Patch solto ao lado da ROM (.ips/.bps/.ups/.ppf com o
+            # mesmo stem ou stem + sufixo, ex. "Jogo BR - V.1.0.ips"):
+            # detecta e oferece selo PT-BR. Softpatch depende do
+            # core (Snes9x pode nao aplicar sozinho) -- nao promete.
+            patch = ""
+            for cand in sorted(sys_dir.iterdir()):
+                if (cand.is_file() and cand.suffix.lower() in
+                        (".ips", ".bps", ".ups", ".ppf") and
+                        (cand.stem.lower().startswith(rom.stem.lower()) or
+                         clean_name(cand.stem).lower().startswith(clean.lower()))):
+                    patch = cand.name
+                    break
             games.append(dict(system=system, display=display, core=core,
                               core_override=core_override,
-                              rom_file=rom, clean=clean))
+                              rom_file=rom, clean=clean,
+                              folder=sys_dir.name, patch=patch))
     return games
 
 
@@ -149,19 +189,23 @@ def plan(roms: Path, core_map: dict):
 DEFAULT_SHADER = {"gb": 8, "gba": 8, "arcade": 6, "fbneo": 6,
                   "psx": 2, "ps1": 2, "n64": 2}
 # Runner por sistema no desenho autoboot; --core-map sobrescreve.
-DEFAULT_RUNNER = {"psx": "swanstation.xex", "ps1": "swanstation.xex",
-                  "n64": "harissa64.xex"}
+DEFAULT_RUNNER = {"psx": "pcsxr-360.xex", "ps1": "pcsxr-360.xex",
+                  "n64": "xbox64.xex"}
 
 
 def rom_txt(game, title_id, console_roms, console_salvia,
             console_cores=r"Hdd1:\Apps\Salvia360", retorno=r"game:\default.xex",
             modo="autoboot"):
-    rom_console = console_roms.rstrip("\\/") + "\\" + game["system"] + \
-        "\\" + game["rom_file"].name
+    rom_console = console_roms.rstrip("\\/") + "\\" + \
+        game.get("folder", game["system"]) + "\\" + game["rom_file"].name
+    patch_console = ""
+    if game.get("patch"):
+        patch_console = console_roms.rstrip("\\/") + "\\" + \
+            game.get("folder", game["system"]) + "\\" + game["patch"]
     # Caminho jogavel hoje: runner = .xex do core dentro da pasta
-    # do Salvia do dono (Hdd1:\\Apps\\Salvia360\\snes9x.xex etc.);
+    # do Salvia do dono (Hdd1:\\Apps\\Salvia360\\Snes9x.xex etc.);
     # autoboot.ini nasce ao lado dele. Runner separado
-    # (salvia_runner/swanstation/Harissa64) entra via --core-map.
+    # (runner separado) entra via --core-map.
     runner_name = game["core"]
     if game.get("core_override"):
         runner_console = console_salvia.rstrip("\\/") + "\\" + game["core"]
@@ -186,7 +230,7 @@ def rom_txt(game, title_id, console_roms, console_salvia,
         "colunas_wide=0\n"
         "overclock=100\n"
         "fastboot=0\n"
-        "patch=\n"
+        f"patch={patch_console}\n"
         "patch_crc32=\n"
         "patch_idioma=pt-BR\n"
         "patch_modo=0\n"

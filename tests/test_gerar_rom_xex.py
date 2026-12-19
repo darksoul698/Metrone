@@ -79,21 +79,21 @@ class TestGenerator(unittest.TestCase):
         # retorno e melhorias do Modal Y pre-gravadas.
         import gerar_rom_xex as g
         game = dict(system="psx", clean="Jogo PS1",
-                    rom_file=Path("Jogo PS1.cue"), core="pcsx-rearmed.xex",
+                    rom_file=Path("Jogo PS1.cue"), core="pcsxr-360.xex",
                     core_override=False)
         txt = g.rom_txt(game, 0x4D541234, r"Usb0:\roms", r"Usb0:\Salvia",
                         r"Hdd1:\Apps\Salvia360", r"Hdd1:\Apps\Series360\default.xex")
-        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\pcsx-rearmed.xex", txt)
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\pcsxr-360.xex", txt)
         self.assertIn(r"retorno=Hdd1:\Apps\Series360\default.xex", txt)
         self.assertIn("modo=autoboot", txt)
         self.assertIn("shader=2", txt)  # PS1: upscale
         self.assertIn("atalho_opcoes=select+y", txt)
-        game["system"] = "n64"; game["core"] = "mupen64plus.xex"; game["rom_file"] = Path("Jogo.z64")
+        game["system"] = "n64"; game["core"] = "xbox64.xex"; game["rom_file"] = Path("Jogo.z64")
         txt = g.rom_txt(game, 0x4D541235, r"Usb0:\roms", r"Usb0:\Salvia")
-        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\mupen64plus.xex", txt)
-        game["system"] = "snes"; game["core"] = "snes9x.xex"; game["rom_file"] = Path("Jogo.sfc")
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\xbox64.xex", txt)
+        game["system"] = "snes"; game["core"] = "Snes9x.xex"; game["rom_file"] = Path("Jogo.sfc")
         txt = g.rom_txt(game, 0x4D541236, r"Usb0:\roms", r"Usb0:\Salvia")
-        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\snes9x.xex", txt)
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\Snes9x.xex", txt)
 
 if __name__ == "__main__":
     unittest.main()
@@ -145,3 +145,29 @@ class TestSeries360(unittest.TestCase):
         before = (s360 / "colecoes.txt").read_text()
         self.assertEqual(subprocess.run(cmd, capture_output=True, text=True).returncode, 0)
         self.assertEqual(before, (s360 / "colecoes.txt").read_text())
+
+
+class TestPastasReais(unittest.TestCase):
+    def test_genesis_maiusculo_e_ips_ao_lado(self):
+        import tempfile
+        import gerar_rom_xex as g
+        with tempfile.TemporaryDirectory() as td:
+            roms = Path(td) / "roms"
+            (roms / "Genesis").mkdir(parents=True)
+            (roms / "Genesis" / "Vectorman (USA).md").write_bytes(b"x")
+            (roms / "snes").mkdir()
+            (roms / "snes" / "Jogo RPG (USA).sfc").write_bytes(b"x")
+            (roms / "snes" / "Jogo RPG BR - V.1.0.ips").write_bytes(b"PATCH")
+            games = g.plan(roms, {})
+            by_sys = {x["system"]: x for x in games}
+            self.assertEqual(by_sys["genesis"]["core"], "Genesis-Plus-GX.xex")
+            self.assertEqual(by_sys["genesis"]["folder"], "Genesis")
+            txt = g.rom_txt(by_sys["genesis"], 0x4D540001,
+                            r"Hdd1:\Apps\Salvia360\roms", r"Hdd1:\Apps\Salvia360")
+            self.assertIn(r"rom=Hdd1:\Apps\Salvia360\roms\Genesis\Vectorman (USA).md", txt)
+            self.assertIn(r"runner=Hdd1:\Apps\Salvia360\Genesis-Plus-GX.xex", txt)
+            self.assertEqual(by_sys["snes"]["patch"], "Jogo RPG BR - V.1.0.ips")
+            txt = g.rom_txt(by_sys["snes"], 0x4D540002,
+                            r"Hdd1:\Apps\Salvia360\roms", r"Hdd1:\Apps\Salvia360")
+            self.assertIn(r"patch=Hdd1:\Apps\Salvia360\roms\snes\Jogo RPG BR - V.1.0.ips", txt)
+            self.assertIn(r"runner=Hdd1:\Apps\Salvia360\Snes9x.xex", txt)

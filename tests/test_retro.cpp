@@ -127,11 +127,11 @@ int main(){
   // --- Autoboot + Modal Y (desenho Metro720 do dono) ---
   // Runner por sistema + config sobrescrevendo
   Config ac;
-  CHECK(resolveRunnerPath(ac,"snes")=="Hdd1:/Apps/Salvia360/snes9x.xex");
-  CHECK(resolveRunnerPath(ac,"ps1")=="Hdd1:/Apps/Salvia360/pcsx-rearmed.xex");
-  CHECK(resolveRunnerPath(ac,"n64")=="Hdd1:/Apps/Salvia360/mupen64plus.xex");
-  ac.retroRunners["snes"]="snes9x.xex";
-  CHECK(resolveRunnerPath(ac,"snes")=="Hdd1:/Apps/Salvia360/snes9x.xex");
+  CHECK(resolveRunnerPath(ac,"snes")=="Hdd1:/Apps/Salvia360/Snes9x.xex");
+  CHECK(resolveRunnerPath(ac,"ps1")=="Hdd1:/Apps/Salvia360/pcsxr-360.xex");
+  CHECK(resolveRunnerPath(ac,"n64")=="Hdd1:/Apps/Salvia360/xbox64.xex");
+  ac.retroRunners["snes"]="Snes9x.xex";
+  CHECK(resolveRunnerPath(ac,"snes")=="Hdd1:/Apps/Salvia360/Snes9x.xex");
   CHECK(autobootPath(ac)=="Hdd1:/Apps/Salvia360/autoboot.ini");
   // Opcoes por sistema: padrao, clamp do que nao se aplica
   CHECK(defaultRetroOptions("gb").shader==ShaderMode::Lcd3x);

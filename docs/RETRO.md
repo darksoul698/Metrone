@@ -26,7 +26,7 @@ Series360, XeXMenu ou Metrone, com nome/capa/descrição próprios
 versao=1
 rom=Usb0:\roms\genesis\Sonic.md
 sistema=genesis
-runner=game:/Cores/salvia_runner.xex
+runner=Hdd1:\Apps\Salvia360\Genesis-Plus-GX.xex
 retorno=Hdd1:\Apps\Metrone\default.xex
 atalho_opcoes=select+y
 atalho_sair=back+start
@@ -44,10 +44,15 @@ msu1=0
 ra=1
 ```
 
-Runner por sistema (configurável, `retro_runner_<sistema>`):
-`salvia_runner.xex` no geral, `swanstation.xex` no PS1,
-`Harissa64.xex` no N64 — todos em `retro_cores_pasta`
-(padrão `game:/Cores`, onde mora o `autoboot.ini`).
+Runner por sistema (configurável, `retro_runner_<sistema>`), nomes
+exatos da pasta `Hdd1:\Apps\Salvia360` do dono (foto 2026-12-19;
+FATX ignora caixa, mas o nome exato elimina dúvida):
+NES `Nestopia.xex`, SNES `Snes9x.xex` (alt. `Snes9x2010.xex`),
+Mega Drive/SMS `Genesis-Plus-GX.xex`, GB/GBC `Gambatte.xex`,
+GBA `mgba.xex`, PC Engine `beetle-pce.xex`, PS1 `pcsxr-360.xex`,
+N64 `xbox64.xex`, Arcade/Neo Geo `mame-2003-plus.xex` (não há
+`fbneo.xex` na pasta dele). Todos em `retro_cores_pasta`
+(padrão `Hdd1:/Apps/Salvia360`, onde mora o `autoboot.ini`).
 
 ### O que exige patch no core vs o que funciona hoje
 
@@ -179,8 +184,10 @@ abertura direta; gerar de novo e conferir que nada foi sobrescrito.
 ## Estrutura no console
 
 ```
-game:/Cores/
-  salvia_runner.xex  swanstation.xex  Harissa64.xex
+Hdd1:/Apps/Salvia360/
+  Nestopia.xex  Snes9x.xex  Genesis-Plus-GX.xex  Gambatte.xex
+  mgba.xex  beetle-pce.xex  pcsxr-360.xex  xbox64.xex
+  mame-2003-plus.xex  default.xex (frontend)
   autoboot.ini            (gravado a cada lançamento)
   salvia.cfg              (espelho shader/controle/RA)
 game:/retro.cache         (opções do Modal Y por ROM)
@@ -203,12 +210,11 @@ sozinho (`retro_baixar_capas=0` padrão).
 retro_ativado=1
 retro_pasta_base=game:/retro
 retro_modo=autoboot
-retro_cores_pasta=game:/Cores
-retro_runner=salvia_runner.xex
-retro_runner_ps1=swanstation.xex
-retro_runner_n64=Harissa64.xex
+retro_cores_pasta=Hdd1:/Apps/Salvia360
+# retro_runner_ps1=pcsxr-360.xex
+# retro_runner_n64=xbox64.xex
 retro_retorno=game:/default.xex
-retro_salvia_cfg=game:/Cores/salvia.cfg
+retro_salvia_cfg=Hdd1:/Apps/Salvia360/salvia.cfg
 retro_atalho_opcoes=select+y
 retro_atalho_sair=back+start
 ra_usuario=
@@ -328,3 +334,19 @@ Shortcut360), Free60 STFS, iso2god (formato GOD/SVOD).
   console aceito pelas dashes.
 - Não implementado: aplicador de patch em C na dash, capa/
   descrição geradas no console, rede (BearSSL, fase do OTA).
+
+### Pastas reais e patch solto (foto do dono, 2026-12-19)
+
+`roms/` do dono tem 39 pastas por sistema (`3do`, `amiga500/1200/cd32`,
+`arcade`, `atari800/2600/5200/lynx`, `c64`, `cannonball`, `dos`,
+`fbneo`, `gb`, `gba`, `Genesis` com G maiúsculo, `gg`, `mame2003`,
+`megacd`, `msx`, `msx2`, `n64`, `snes`...). O gerador mapeia
+pasta→core exato e preserva a caixa da pasta no caminho da ROM
+(`roms\Genesis\...`). `fbneo`/`mame2003` caem em
+`mame-2003-plus.xex` porque não há `fbneo.xex` na pasta dele.
+
+Patch solto ao lado da ROM é uso real dele (`.ips` junto da ROM de
+SNES): gerador/config detectam `.ips/.bps/.ups/.ppf` com o mesmo
+nome base, preenchem `patch=` e oferecem o selo PT-BR. Softpatch
+depende do core — o Snes9x pode não aplicar sozinho; sem prometer,
+o caminho garantido é o aplicador da dash ou cópia patcheada local.

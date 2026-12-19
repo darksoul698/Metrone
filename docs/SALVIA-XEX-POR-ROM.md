@@ -19,7 +19,7 @@ Fonte: repo `danibiker/Salvia` (AGPL-3.0), README e `src/` lidos em
 2026-12-19. Nada foi copiado; só o comportamento foi observado.
 
 - **Cada core é um `.xex` próprio** com o frontend embutido
-  (`nestopia.xex`, `snes9x.xex` etc. lado a lado na pasta do
+  (`Nestopia.xex`, `Snes9x.xex` etc. lado a lado na pasta do
   Salvia). Não existe um `salvia.xex` único: abrir qualquer core
   abre o frontend naquele sistema, e de dentro dá para trocar de
   emulador. O pacote de release é a pasta com todos os cores,
@@ -87,7 +87,7 @@ estado `.txt` do Metrone):
 ```
 nome=Super Mario World
 sistema=snes
-core=Usb0:\Salvia\snes9x.xex
+core=Hdd1:\Apps\Salvia360\Snes9x.xex
 rom=Usb0:\roms\snes\Super Mario World (USA).sfc
 ```
 
@@ -179,7 +179,7 @@ Dois lugares, um formato só:
 
 Mapa sistema→core sai da estrutura do Salvia (pasta decide o
 sistema, como no nosso `docs/RETRO.md`), com tabela configurável
-para core alternativo (ex.: snes9x2010 em vez de snes9x). Nome
+para core alternativo (ex.: Snes9x2010.xex em vez de Snes9x.xex). Nome
 limpo da ROM vira nome da pasta, com a limpeza que o Metrone já
 faz (`(USA) [!]` fora, `(Disc 1)` mantido só se não houver .m3u).
 
@@ -466,7 +466,7 @@ Atualização de 2026-12-19, com a solução do projeto antigo do dono
   gravar o mesmo `autoboot.ini` que o Metrone grava ao apertar A
   (ROM, shader, controle, `retorno=`, atalhos), a partir das
   melhorias pré-gravadas no `rom.txt`, e lança o runner
-  (`salvia_runner.xex`/`swanstation.xex`/`Harissa64.xex`).
+  (o `.xex` do core, ex. `Snes9x.xex`/`pcsxr-360.xex`/`xbox64.xex`).
   **Abrir solto em qualquer dash já funciona sem patch**, pela
   launch data nativa; o patch curto no core é o que honra
   shader/controle do arquivo e devolve para a dash de origem.

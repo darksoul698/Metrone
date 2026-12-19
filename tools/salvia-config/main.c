@@ -196,11 +196,21 @@ static void mkdirs(const char* path){
 static int exists(const char* path){
   FILE* f=fopen(path,"rb"); if(f){ fclose(f); return 1; } return 0;
 }
+// Nomes exatos na pasta Salvia360 do dono (foto 2026-12-19).
 static const char* runner_for(const char* sistema){
+  if(!strcmp(sistema,"nes")) return "Nestopia.xex";
+  if(!strcmp(sistema,"snes")) return "Snes9x.xex";
+  if(!strcmp(sistema,"genesis")||!strcmp(sistema,"megadrive")||
+     !strcmp(sistema,"sms")) return "Genesis-Plus-GX.xex";
+  if(!strcmp(sistema,"gb")) return "Gambatte.xex";
+  if(!strcmp(sistema,"gba")) return "mgba.xex";
+  if(!strcmp(sistema,"pce")) return "beetle-pce.xex";
   if(!strcmp(sistema,"psx")||!strcmp(sistema,"ps1"))
-    return "swanstation.xex";
-  if(!strcmp(sistema,"n64")) return "Harissa64.xex";
-  return "salvia_runner.xex";
+    return "pcsxr-360.xex";
+  if(!strcmp(sistema,"n64")) return "xbox64.xex";
+  if(!strcmp(sistema,"arcade")||!strcmp(sistema,"fbneo")||
+     !strcmp(sistema,"neogeo")) return "mame-2003-plus.xex";
+  return "default.xex";
 }
 static int shader_for(const char* sistema){
   if(!strcmp(sistema,"gb")||!strcmp(sistema,"gba")) return 8;
