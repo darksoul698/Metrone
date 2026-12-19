@@ -11,6 +11,10 @@
 #include "system/system_ui.h"
 #include "retro/autoboot.h"
 #include "retro/retro_tab.h"
+#include "net/http_factory.h"
+#include "net/libretro.h"
+#include "update/ota.h"
+#include <memory>
 #include <map>
 namespace metrone {
 class App {
@@ -41,6 +45,17 @@ class App {
   void saveRetroCache();
   bool launchRetro(const Game& g);
   void drawRetroModal(QuadBatcher& batch);
+  // Rede (2026-12-19): download libretro + OTA GitHub.
+  void netProgress(const std::string& msg);  // overlay + frame
+  LibretroArtResult ensureLibretroArt(const Game& g);
+  RetroGenerateResult generateWithArt(const Game& g,
+                                      const RetroTabSystem& sys);
+  void openRetroModal(const Game& g,const char* origem);
+  void otaFrame(bool xEdge,bool aEdge);  // Configuracoes: X/A
+  std::unique_ptr<IHttpClient> http_;
+  std::unique_ptr<OtaUpdater> ota_;
+  std::string netStatus_;   // overlay de progresso/aviso curto
+  std::string otaStatus_;
   // PNG dos assets do Salvia (logo/capa/cartucho) decodificado
   // no app e cacheado por caminho; -1 = sem arte (fallback).
   int pngTexture(const std::string& alias,int& w,int& h);

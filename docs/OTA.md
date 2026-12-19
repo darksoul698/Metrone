@@ -84,8 +84,8 @@ para a anterior; o `.bak` também permite voltar na mão via FTP.
 
 ## Estado
 
-Lógica completa e testada fora do console (`tests/test_update.cpp`:
-semver, parser JSON, SHA-256, máquina de estados, falha e rollback
-com fakes). Falta a camada real: HTTPS BearSSL sobre sockets
-XAM/xsdk (`src/update/https_bearssl.cpp`, TODO(xsdk)) e os arquivos
-via platform — só valida com xsdk compilado e no console.
+Lógica completa e testada fora do console (`tests/test_update.cpp`)
+e camada real ligada em 2026-12-19: HTTPS BearSSL sobre sockets
+xsdk/XAM, UI em Configurações (X verifica, A baixa/confere, A
+aplica), rollback no boot. Ver `docs/REDE.md`. Só o console com
+rede prova o ciclo contra a release real.

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_main.cpp \
   src/config/config.cpp src/config/layout.cpp \
   src/data/catalog.cpp src/data/aurora_rxea.cpp src/data/aurora_import.cpp \
-  src/net/network.cpp src/update/version.cpp src/update/release_json.cpp \
+  src/net/network.cpp src/net/http.cpp src/net/libretro.cpp src/net/http_stub.cpp src/update/version.cpp src/update/release_json.cpp \
   src/update/sha256.cpp src/update/ota.cpp src/assets/font.cpp \
   src/assets/image.cpp src/assets/assets.cpp src/render/quad_batcher.cpp src/render/texture_slots.cpp \
   src/render/text.cpp \
@@ -56,3 +56,13 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_paths.cpp \
   src/data/catalog.cpp src/paths/state.cpp \
   -o /tmp/metrone_paths_tests
 /tmp/metrone_paths_tests
+
+g++ -std=c++17 -Wall -Wextra -Isrc tests/test_net.cpp \
+  src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
+  src/net/http.cpp src/net/libretro.cpp src/retro/systems.cpp \
+  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp \
+  src/retro/png_min.cpp src/retro/cover_gen.cpp src/paths/state.cpp \
+  src/ui/screens.cpp src/ui/library.cpp src/ui/grid.cpp \
+  src/system/settings_menu.cpp \
+  -o /tmp/metrone_net_tests
+/tmp/metrone_net_tests

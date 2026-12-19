@@ -79,6 +79,14 @@ bool App::libraryFrame(const PadState& pad){
   if(gameModalOpen_){
     const LibraryItem* it=focusedLibraryItem();
     if(!it){ gameModalOpen_=false; return true; }
+    if(e.y){  // Y no modal: opcoes retro sempre (nunca mudo)
+      std::printf("metrone: Y apertado tela=modal jogo=%s\n",
+                  it->game.name.c_str());
+      if(it->game.platform==Platform::Retro)
+        openRetroModal(it->game,"modal");
+      else retroStatus_="Y: opcoes retro so em jogo retro";
+      return true;
+    }
     auto opts=libraryGameOptions(it->game);
     int count=(int)opts.size();
     if(e.down) gameModalField_=std::min(count-1,gameModalField_+2);
@@ -98,13 +106,29 @@ bool App::libraryFrame(const PadState& pad){
           retroModalRom_=it->game.path;
         }
       } else if(id=="gerar"&&it->retroSystem>=0){
-        RetroGenerateResult gen=generateRetroShortcut(
-            files_,config_,it->game,retroTab_[it->retroSystem]);
+        RetroGenerateResult gen=generateWithArt(
+            it->game,retroTab_[it->retroSystem]);
         retroStatus_=gen.message;
         std::printf("metrone: %s\n",gen.message.c_str());
       } else if(id=="favorito") toggleLibraryFlag(true);
       else if(id=="ocultar") toggleLibraryFlag(false);
     }
+    return true;
+  }
+  if(e.y){  // Y na Biblioteca: modal retro do focado (nunca mudo)
+    const LibraryItem* it=focusedLibraryItem();
+    std::printf("metrone: Y apertado tela=biblioteca jogo=%s\n",
+                it?it->game.name.c_str():"(nenhum)");
+    if(it&&it->game.platform==Platform::Retro){
+      openRetroModal(it->game,"biblioteca");
+      return true;
+    }
+    // Sem retro focado: Y mostra/esconde categorias (foto).
+    lib_.showCategories=!lib_.showCategories;
+    if(!lib_.showCategories&&lib_.zone==LibraryZone::Categories)
+      lib_.zone=LibraryZone::Grid;
+    retroStatus_=it?"Y: categorias (jogo nao e retro)"
+                    :"Y: nenhum jogo focado";
     return true;
   }
   if(libCats_.empty()) rebuildLibrary();
@@ -283,7 +307,7 @@ void App::drawLibrary(QuadBatcher& batch){
   fx=foot(fx,icon::kBtnA,lib_.zone==LibraryZone::Categories
       ?"Voltar pras capas":"Abrir",0xFFD7E2EEu);
   fx=foot(fx,icon::kBtnB,"Sair",0xFFD7E2EEu);
-  fx=foot(fx,icon::kBtnY,"Categorias",0xFFD7E2EEu);
+  fx=foot(fx,icon::kBtnY,"Opcoes retro",0xFFD7E2EEu);
   fx=foot(fx,icon::kBtnX,"Opcoes do jogo",0xFFD7E2EEu);
   drawIcon(batch,assets_.font(),icon::kBtnLt,22,fx,704,
            0xFFFFFFFFu,fontTextureId_);
@@ -378,6 +402,12 @@ void App::drawGameOptions(QuadBatcher& batch){
       truncateText(assets_.font(),15,it->categoryLabel,dw),dx,182,
       0xFFB9C6D4u,fontTextureId_);
   std::string desc=it->description;
+  if(desc.empty()&&g.platform==Platform::Retro){
+    char idb[16];
+    std::snprintf(idb,sizeof idb,"%08X",g.titleId);
+    files_.readText(store_.paths().join(
+        std::string("cache\\")+idb+".txt"),desc);
+  }
   if(desc.empty()&&g.platform==Platform::Retro)
     desc="Jogo retro via Salvia. Opcoes de shader, patch e "
          "controle no modal retro.";
@@ -433,5 +463,13 @@ void App::drawSettings(QuadBatcher& batch){
       "Aparencia/grade/fontes: config.ini (FTP). Rede e console: "
       "telas originais via XAM.",
       th::kMarginX,560,0xFF8FA3B8u,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),17,
+      "Atualizacao (OTA GitHub): X verifica, A baixa/aplica "
+      "com confirmacao.",
+      th::kMarginX,600,0xFFFFFFFFu,fontTextureId_);
+  if(!otaStatus_.empty())
+    drawTextQuads(batch,assets_.font(),15,
+        truncateText(assets_.font(),15,otaStatus_,1100),
+        th::kMarginX,632,0xFFFFFF00u,fontTextureId_);
 }
 } // namespace metrone

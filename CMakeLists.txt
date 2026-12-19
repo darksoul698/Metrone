@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.25)
 #     -DCMAKE_TOOLCHAIN_FILE=$HOME/workspace/xsdk/cmake/xsdk.cmake
 #   cmake --build build-xsdk   # -> build-xsdk/metrone.xex
 # Sem a toolchain do xsdk, este CMake monta so os testes portaveis.
-project(metrone CXX)
+project(metrone C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(PORTABLE_SOURCES
@@ -13,7 +13,7 @@ set(PORTABLE_SOURCES
   src/config/layout.cpp
   src/data/catalog.cpp
   src/data/aurora_rxea.cpp src/data/aurora_import.cpp
-  src/net/network.cpp
+  src/net/network.cpp src/net/http.cpp src/net/libretro.cpp
   src/update/version.cpp
   src/update/release_json.cpp
   src/update/sha256.cpp
@@ -42,15 +42,17 @@ target_compile_options(metrone_core PRIVATE -Wall -Wextra)
 if(CMAKE_SYSTEM_NAME STREQUAL "Xbox360" OR DEFINED XSDK_TOOLCHAIN
    OR CMAKE_TOOLCHAIN_FILE MATCHES "xsdk")
   # Titulo .xex via xsdk (samples/template: alvo nomeia o .xex).
+  file(GLOB_RECURSE BEARSSL_SOURCES third_party/bearssl/src/*.c)
   add_executable(metrone src/main.cpp src/platform/xsdk/platform_xsdk.cpp
-                         src/update/https_bearssl.cpp)
+                         src/update/https_bearssl.cpp ${BEARSSL_SOURCES})
+  target_include_directories(metrone PRIVATE third_party/bearssl/inc third_party/bearssl/src)
   target_link_libraries(metrone PRIVATE metrone_core)
   target_compile_definitions(metrone PRIVATE METRONE_XSDK)
   xsdk_add_shaders(metrone shaders/quad.vert shaders/quad.frag)
   xsdk_add_xex(metrone NAME "Metrone" VERSION 0.1.0.1)
 else()
   enable_testing()
-  add_executable(metrone_tests tests/test_main.cpp)
+  add_executable(metrone_tests tests/test_main.cpp src/net/http_stub.cpp)
   target_link_libraries(metrone_tests PRIVATE metrone_core)
   add_test(NAME metrone_tests COMMAND metrone_tests)
   add_executable(metrone_assets_tests tests/test_assets.cpp)

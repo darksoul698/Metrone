@@ -125,7 +125,7 @@ int main(){
   CHECK(c.retroCores.size()==1);
   Config c2=parseConfig(serializeConfig(c));
   CHECK(c2.retroBase==c.retroBase&&c2.retroCores==c.retroCores);
-  CHECK(!Config{}.retroDownloadCovers);  // padrao: nao baixar capa
+  CHECK(Config{}.retroDownloadCovers);  // padrao: baixar (pedido 2026-12-19)
 
   // --- Autoboot + Modal Y (desenho Metro720 do dono) ---
   // Runner por sistema + config sobrescrevendo

@@ -15,3 +15,12 @@ devem acompanhar qualquer redistribuição dos ícones ou do atlas.
 
 Os glifos de botões Xbox em `assets/icones-src/proprios/` são arte
 própria do Metrone.
+
+## BearSSL
+
+TLS (`third_party/bearssl/`), licença MIT. Texto completo em
+`third_party/bearssl/LICENSE.txt`.
+
+    BearSSL
+    Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>
+    Licença: MIT

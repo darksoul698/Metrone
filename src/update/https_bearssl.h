@@ -1,14 +1,27 @@
 #pragma once
 #include "update/ports.h"
 namespace metrone {
-// HTTPS com BearSSL (third_party/bearssl, MIT) sobre sockets do
-// XAM/xsdk. Implementacao real so no build xsdk; aqui, a interface e
-// o contrato: GET com redirect, verificacao de certificado contra
-// as raizes embutidas, timeout, sem baixar nada em texto puro.
-// TODO(xsdk): confirmar API de socket/DNS do xsdk e o relogio do
-// console (certificado depende da data certa).
+// HTTPS real com BearSSL (third_party/bearssl, MIT) sobre os
+// sockets POSIX do xsdk (XAM, IPv4) — o mesmo codigo compila no
+// host p/ teste contra servidor local. GET com redirect,
+// verificacao de certificado contra raizes embutidas
+// (trust_anchors.h), SNI, timeout de socket, teto de tamanho e
+// progresso. Entropia no console: XeCryptRandom do kernel.
+// Relogio: KeQuerySystemTime (certificado depende da data certa
+// do console; data errada = falha honesta no log/tela).
 class HttpsBearSsl : public IHttpClient {
  public:
-  bool get(const std::string& url,std::vector<std::uint8_t>& out) override;
+  bool get(const std::string& url,std::vector<std::uint8_t>& out,
+           const HttpProgress& progress=nullptr,
+           std::size_t maxBody=32u<<20) override;
+  std::string lastError() const override { return error_; }
+  int lastStatus() const override { return status_; }
+ private:
+  bool getOnce(const std::string& url,
+               std::vector<std::uint8_t>& out,
+               std::string& redirect,
+               const HttpProgress& progress,std::size_t maxBody);
+  std::string error_;
+  int status_=0;
 };
 } // namespace metrone

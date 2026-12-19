@@ -8,6 +8,8 @@
 #include "ui/cover.h"
 #include "system/settings_menu.h"
 #include "retro/cover_gen.h"
+#include "update/sha256.h"
+#include "update/version.h"
 namespace metrone {
 namespace th=theme;
 bool App::init(){
@@ -64,6 +66,7 @@ bool App::init(){
     }
     std::printf("metrone: aba retro %u sistema(s)\n",
                 (unsigned)retroTab_.size()); }
+  http_=createHttpsClient();
   rebuildLibrary();
   restoreReturnMarker();
   assets_.loadFont(config_);   // fallback embutido se faltar
@@ -199,6 +202,143 @@ void App::restoreReturnMarker(){
   files_.writeText(store_.paths().returnMarker(),
                    serializeReturnMarker(home));
 }
+
+void App::openRetroModal(const Game& g,const char* origem){
+  std::printf("metrone: Y (%s) -> modal retro %s\n",origem,
+              g.name.c_str());
+  retroModalOpen_=true; retroModalField_=0;
+  retroModalRom_=g.path; gameModalOpen_=false;
+}
+void App::netProgress(const std::string& msg){
+  netStatus_=msg;
+  std::printf("metrone: rede %s\n",msg.c_str());
+  if(platform_.beginFrame()){ frame(prevPad_); platform_.endFrame(); }
+}
+LibretroArtResult App::ensureLibretroArt(const Game& g){
+  if(!http_) http_=createHttpsClient();
+  LibretroArtResult r=downloadLibretroArt(
+      *http_,files_,store_.paths(),g,
+      [this](const std::string& m){ netProgress(m); });
+  netStatus_.clear();
+  if(r.ok){
+    // Reflete na aba/biblioteca e invalida textura procedural.
+    for(RetroTabSystem& sys:retroTab_)
+      for(Game& gg:sys.games)
+        if(gg.path==g.path){
+          gg.coverPath=r.coverPath; gg.hasCover=true;
+          if(!r.backgroundPath.empty()){
+            gg.backgroundPath=r.backgroundPath;
+            gg.hasBackground=true;
+          }
+        }
+    pngTextureIds_.erase(r.coverPath);
+    pngTextureIds_.erase(r.backgroundPath);
+    rebuildLibrary();
+  }
+  retroStatus_=r.message;
+  return r;
+}
+RetroGenerateResult App::generateWithArt(
+    const Game& g,const RetroTabSystem& sys){
+  Game game=g;
+  // Salvia do dono nao baixou arte: sem capa local, baixa do
+  // libretro antes de compor (cache por TitleID, uma vez).
+  if(game.coverPath.empty()&&config_.retroDownloadCovers){
+    LibretroArtResult art=ensureLibretroArt(game);
+    if(art.ok){
+      game.coverPath=art.coverPath; game.hasCover=true;
+      if(game.backgroundPath.empty())
+        game.backgroundPath=art.backgroundPath;
+    }
+  }
+  RetroGenerateResult gen=generateRetroShortcut(
+      files_,config_,game,sys);
+  if(!retroStatus_.empty()&&
+     gen.message.find("procedural")!=std::string::npos)
+    gen.message+="; "+retroStatus_;
+  return gen;
+}
+namespace {
+// Adaptadores OTA sobre arquivos/platform da dash.
+struct OtaFiles : IFileStore {
+  IStateFiles& f; explicit OtaFiles(IStateFiles& ff):f(ff){}
+  bool read(const std::string& p,
+            std::vector<std::uint8_t>& o) override {
+    std::string t; if(!f.readText(p,t)) return false;
+    o.assign(t.begin(),t.end()); return true; }
+  bool write(const std::string& p,
+             const std::vector<std::uint8_t>& d) override {
+    return f.writeText(p,std::string(d.begin(),d.end())); }
+  bool rename(const std::string& a,const std::string& b) override {
+    std::string t; if(!f.readText(a,t)) return false;
+    if(!f.writeText(b,t)) return false;
+    return remove(a); }
+  bool remove(const std::string& p) override {
+    return std::remove(p.c_str())==0; }
+  bool exists(const std::string& p) override { return f.exists(p); }
+};
+struct OtaLauncher : ILauncher {
+  IPlatform& p; explicit OtaLauncher(IPlatform& pp):p(pp){}
+  bool launch(const std::string& path) override {
+    return p.launchTitle(path); }
+};
+} // namespace
+void App::otaFrame(bool xEdge,bool aEdge){
+  if(!xEdge&&!aEdge) return;
+  if(!http_) http_=createHttpsClient();
+  if(!ota_){
+    static OtaFiles files(files_);
+    static OtaLauncher launcher(platform_);
+    static Sha256Hasher hasher;
+    OtaConfig cfg; cfg.repo=config_.otaRepo;
+    cfg.channel=config_.otaChannel==1?OtaChannel::Beta
+                                     :OtaChannel::Stable;
+    cfg.automatic=config_.otaAutomatic;
+    cfg.installDir=store_.paths().root;
+    ota_=std::make_unique<OtaUpdater>(*http_,files,launcher,
+                                      hasher,cfg);
+    if(ota_->bootPending()){
+      // Boot anterior nao provou abrir: rollback automatico.
+      if(ota_->rollbackIfNeeded()){
+        otaStatus_="OTA: versao nova nao abriu, rollback feito";
+        return;
+      }
+      ota_->markBootOk();
+    }
+  }
+  if(xEdge){
+    netProgress("OTA: verificando GitHub Releases...");
+    bool ok=ota_->check(appVersion());
+    netStatus_.clear();
+    if(!ok) otaStatus_="OTA: "+ota_->error();
+    else if(ota_->available())
+      otaStatus_="OTA: "+ota_->available()->tag+
+          " disponivel. A baixa e confere o SHA-256.";
+    else otaStatus_="OTA: ja esta na versao mais nova ("+
+        std::string(appVersion())+").";
+    std::printf("metrone: %s\n",otaStatus_.c_str());
+    return;
+  }
+  // A: confirmacao explicita, um passo por aperto.
+  if(ota_->state()==OtaState::Available){
+    netProgress("OTA: baixando "+ota_->available()->tag+"...");
+    bool ok=ota_->download(true);
+    netStatus_.clear();
+    otaStatus_=ok?"OTA: download conferido (SHA-256 ok). "
+                  "A aplica e relanca; B cancela."
+                 :"OTA: "+ota_->error();
+  } else if(ota_->state()==OtaState::Ready){
+    netProgress("OTA: aplicando (backup + rollback prontos)...");
+    bool ok=ota_->apply(true,false);
+    netStatus_.clear();
+    otaStatus_=ok?"OTA: aplicado, relancando..."
+                 :"OTA: "+ota_->error();
+  } else {
+    otaStatus_="OTA: aperte X p/ verificar atualizacao.";
+  }
+  std::printf("metrone: %s\n",otaStatus_.c_str());
+}
+
 int App::run(){
   while(true){
     PadState pad=platform_.readPad();
@@ -208,6 +348,7 @@ int App::run(){
     bool leftEdge=pad.left&&!prevPad_.left;
     bool rightEdge=pad.right&&!prevPad_.right;
     bool rbEdge=pad.rb&&!prevPad_.rb;
+    bool xEdge=pad.x&&!prevPad_.x;
     prevPad_=pad;
     // Modal Y aberto: ele consome o controle, estante parada.
     if(retroModalOpen_){
@@ -242,12 +383,28 @@ int App::run(){
       if(!platform_.beginFrame()) return 1;
       frame(pad); platform_.endFrame(); continue;
     }
-    // Y em jogo retro abre o Modal (nao a biblioteca).
+    // Y em jogo retro abre o Modal (nao a biblioteca). Y nunca e
+    // mudo: log sempre, aviso na tela quando nao ha jogo retro.
     if(yEdge){
       const Game* g=focusedGame();
+      std::printf("metrone: Y apertado tela=%d jogo=%s\n",
+                  (int)nav_.screen,g?g->name.c_str():"(nenhum)");
       if(g&&g->platform==Platform::Retro){
-        retroModalOpen_=true; retroModalField_=0;
-        retroModalRom_=g->path; nav_.prevPad=pad;
+        openRetroModal(*g,"home/aba");
+        nav_.prevPad=pad;
+        if(!platform_.beginFrame()) return 1;
+        frame(pad); platform_.endFrame(); continue;
+      }
+      if(nav_.screen==Screen::RetroTab)
+        retroStatus_="Y: nenhum jogo retro focado";
+      // Home sem retro: Y abre a Biblioteca (navigate abaixo).
+    }
+    if(nav_.screen==Screen::Settings){
+      if(xEdge||(aEdge&&ota_&&
+          (ota_->state()==OtaState::Available||
+           ota_->state()==OtaState::Ready))){
+        otaFrame(xEdge,aEdge);
+        nav_.prevPad=pad;
         if(!platform_.beginFrame()) return 1;
         frame(pad); platform_.endFrame(); continue;
       }
@@ -274,8 +431,8 @@ int App::run(){
     if(res.retroGenerate){
       const Game* g=focusedGame();
       if(g&&nav_.retroRow<(int)retroTab_.size()){
-        RetroGenerateResult gen=generateRetroShortcut(
-            files_,config_,*g,retroTab_[nav_.retroRow]);
+        RetroGenerateResult gen=generateWithArt(
+            *g,retroTab_[nav_.retroRow]);
         retroStatus_=gen.message;
         std::printf("metrone: %s\n",gen.message.c_str());
       }
@@ -319,12 +476,22 @@ void App::frame(const PadState&){
   else if(nav_.screen==Screen::RetroTab) drawRetroTab(batch);
   else drawHome(batch);
   if(retroModalOpen_&&!splash) drawRetroModal(batch);
+  if(!netStatus_.empty()&&!splash){
+    batch.solid({0,0,th::kCanvasW,th::kCanvasH},0x8C000000u);
+    batch.solid({240,300,800,110},0xF2141C26u,10);
+    drawTextQuads(batch,assets_.font(),22,"Rede",
+                  280,348,0xFFFFFFFFu,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),17,
+        truncateText(assets_.font(),17,netStatus_,720),
+        280,382,0xFFB9C6D4u,fontTextureId_);
+  }
   platform_.drawQuads(batch.buildVertices(),batch.quads());
   if(splash&&!assets_.fontFromFile()){
     float a=splashAlpha();
     std::uint32_t argb=((std::uint32_t)(a*255.0f)<<24)|0x00FFFFFFu;
     platform_.drawText(430,320,6,argb,"METRONE");
   }
+  if(frames_==72&&ota_) ota_->markBootOk();
   frames_++;
   // Texto reserva do xsdk: se a fonte .bin nao carregou (pasta sem
   // assets), a dash continua legivel em vez de blocos sem nome.
