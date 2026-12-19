@@ -22,11 +22,18 @@ Stub, Metrone e Salvia Config traduzem antes de abrir/lancar:
 `Usb2:` -> `Mass2`, e tentam os outros dispositivos com o mesmo
 resto do caminho se o primeiro nao existir (Salvia no externo,
 config dizendo Hdd1, ou o contrario). `autoboot.ini` e gravado ao
-lado do runner encontrado; launch data e o conteudo do autoboot
-vao no formato alias (`Hdd1:\...`/`Usb1:\...`), que e o formato
-que o Salvia/Aurora esperam. No `stub.log`: linhas
-`runner resolvido: \Device\... (alias ...)` e idem `rom`; se
-nada abrir, lista todos os caminhos tentados.
+lado do runner encontrado. Launch data e o conteudo do autoboot
+vao no formato que o **Salvia** monta (`Launcher::initDrives` no
+codigo publico): `Hdd:\`, `Usb0:\`, `Usb1:\`, `Usb2:\` --
+**nunca `Hdd1:`**, que ele nao monta. Era o segundo bug real de
+2026-12-19: Vectorman.SMD abria normal no menu do Salvia, mas via
+stub com launch data `Hdd1:\...` o core dizia "nao foi possivel
+descompactar a rom" (nao abria o arquivo; nao era o formato SMD).
+O menu monta `game:\roms\...` a partir da pasta do core. No
+`stub.log`: `runner resolvido: \Device\... (salvia Hdd:\...)`,
+idem `rom`, e `launch data (formato Salvia): Hdd:\...`; se nada
+abrir, lista todos os caminhos tentados. `rom.txt`/config do dono
+continuam aceitando `Hdd1:` na entrada, sem edicao.
 
 
 ## O contrato autoboot.ini

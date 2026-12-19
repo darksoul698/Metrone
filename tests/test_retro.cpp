@@ -240,6 +240,9 @@ int main(){
   CHECK(auroraAliasToDevicePath("Usb2:\\x")==std::string("\\Device\\Mass2\\x"));
   CHECK(auroraAliasToDevicePath("hdd:\\x")==std::string("\\Device\\Harddisk0\\Partition1\\x"));
   CHECK(devicePathToAuroraAlias("\\Device\\Mass1\\roms\\a.md")==std::string("Usb1:\\roms\\a.md"));
+  // Salvia monta Hdd:, nao Hdd1: (bug Vectorman 2026-12-19)
+  CHECK(devicePathToAuroraAlias("\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD")==std::string("Hdd:\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD"));
+  CHECK(devicePathToAuroraAlias("Hdd1:\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD")==std::string("Hdd:\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD"));
   auto cands=devicePathCandidates("Hdd1:\\Apps\\Salvia360\\Genesis-Plus-GX.xex");
   CHECK(cands.size()==4);
   CHECK(cands[0]==std::string("\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\Genesis-Plus-GX.xex"));
@@ -324,8 +327,8 @@ int main(){
   CHECK(parseReturnMarker(serializeReturnMarker(rm),rmBack));
   CHECK(rmBack.screen=="retro"&&rmBack.game=="Vectorman"&&
         rmBack.focus==1&&rmBack.scroll==220);
-  // X gera executavel solto: stub fake XEX2 remendavel + rom.txt
-  struct FakeFiles : IStateFiles {
+  // X gera executavel solto: stubBytes fake XEX2 remendavel + rom.txt
+  struct GenFakeFiles : IStateFiles {
     std::map<std::string,std::string> f;
     bool readText(const std::string& p,std::string& o) override {
       auto it=f.find(p); if(it==f.end()) return false;
@@ -336,26 +339,26 @@ int main(){
     bool exists(const std::string& p) override {
       return f.count(p)>0; }
     bool ensureDir(const std::string&) override { return true; }
-  } fake;
-  std::string stub(0x400,'\0');
-  stub.replace(0,4,"XEX2");
+  } genFake;
+  std::string stubBytes(0x400,'\0');
+  stubBytes.replace(0,4,"XEX2");
   auto put32=[&](size_t off,std::uint32_t v){
-    stub[off]=(char)(v>>24); stub[off+1]=(char)(v>>16);
-    stub[off+2]=(char)(v>>8); stub[off+3]=(char)v; };
+    stubBytes[off]=(char)(v>>24); stubBytes[off+1]=(char)(v>>16);
+    stubBytes[off+2]=(char)(v>>8); stubBytes[off+3]=(char)v; };
   put32(8,0x300); put32(16,0x100); put32(20,1);
   put32(0x18,0x00040006); put32(0x1C,0x200);
-  fake.f[tabCfg.retroStubTemplate]=stub;
-  RetroGenerateResult gen=generateRetroShortcut(
-      fake,tabCfg,tab[0].games[1],"Genesis");
-  CHECK(gen.ok&&gen.created);
-  std::string devDir=auroraAliasToDevicePath(gen.dir);
-  CHECK(fake.exists(devDir+"\\default.xex"));
-  CHECK(fake.f[devDir+"\\rom.txt"].find("Vectorman.SMD")!=
+  genFake.f[tabCfg.retroStubTemplate]=stubBytes;
+  RetroGenerateResult genRes=generateRetroShortcut(
+      genFake,tabCfg,tab[0].games[1],"Genesis");
+  CHECK(genRes.ok&&genRes.created);
+  std::string devDir=auroraAliasToDevicePath(genRes.dir);
+  CHECK(genFake.exists(devDir+"\\default.xex"));
+  CHECK(genFake.f[devDir+"\\rom.txt"].find("Vectorman.SMD")!=
         std::string::npos);
-  CHECK(fake.f[devDir+"\\rom.txt"].find("Genesis-Plus-GX.xex")!=
+  CHECK(genFake.f[devDir+"\\rom.txt"].find("Genesis-Plus-GX.xex")!=
         std::string::npos);
   RetroGenerateResult gen2=generateRetroShortcut(
-      fake,tabCfg,tab[0].games[1],"Genesis");
+      genFake,tabCfg,tab[0].games[1],"Genesis");
   CHECK(gen2.ok&&!gen2.created);  // idempotente
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("testes retro OK\n");

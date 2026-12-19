@@ -40,10 +40,12 @@ static char cfg_modo[24] = "autoboot";
 
 // Traducao alias Aurora -> device path: Hdd1:/Usb0: nao resolvem
 // no xsdk/kernel (0xC000003A). IO local usa device path; o rom.txt
-// gerado mantem alias (formato que stub/Salvia entendem).
+// gerado mantem alias de entrada (stub traduz p/ Hdd:/UsbN:,
+// que e o que o Salvia monta; Hdd1: ele nao monta).
 static void to_device(const char* in,char* out,size_t cap){
   static const struct { const char* a; const char* r; } devs[]={
     {"Hdd1","\\Device\\Harddisk0\\Partition1"},
+    {"Hdd","\\Device\\Harddisk0\\Partition1"},
     {"Usb0","\\Device\\Mass0"},{"Usb1","\\Device\\Mass1"},
     {"Usb2","\\Device\\Mass2"},{0,0}};
   const char* colon=strchr(in,':');

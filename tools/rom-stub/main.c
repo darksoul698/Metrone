@@ -42,10 +42,13 @@ static void trim(char* s){
 // e ainda tentamos os outros dispositivos com o mesmo resto do
 // caminho (Salvia pode estar no externo e o rom.txt dizer Hdd1:).
 // fopen/xsdk_launch usam device path; launch data e autoboot.ini
-// vao no formato alias (Hdd1:\...) que o Salvia/Aurora esperam.
+// vao no formato que o Salvia monta (Launcher::initDrives):
+// Hdd:\, Usb0:\, Usb1:\, Usb2:\. Hdd1: e alias Aurora e o
+// Salvia NAO monta -- era o bug 'nao descompactou a rom'
+// (2026-12-19): launch data Hdd1:\ nao abria no core.
 struct Dev { const char* alias; const char* root; };
 static const struct Dev devs[]={
-  {"Hdd1","\\Device\\Harddisk0\\Partition1"},
+  {"Hdd","\\Device\\Harddisk0\\Partition1"},
   {"Usb0","\\Device\\Mass0"},
   {"Usb1","\\Device\\Mass1"},
   {"Usb2","\\Device\\Mass2"},
@@ -53,7 +56,7 @@ static const struct Dev devs[]={
 static int dev_index(const char* name){
   // aceita alias Aurora, drive xsdk e nome do device
   static const char* names[][4]={
-    {"Hdd1","hdd","Harddisk0",0},{"Usb0","usb","usb0","Mass0"},
+    {"Hdd1","Hdd","hdd","Harddisk0"},{"Usb0","usb","usb0","Mass0"},
     {"Usb1","usb1","Mass1",0},{"Usb2","usb2","Mass2",0}};
   for(int i=0;i<4;i++) for(int j=0;j<4&&names[i][j];j++){
     const char* a=names[i][j]; const char* b=name; int eq=1;
@@ -65,7 +68,7 @@ static int dev_index(const char* name){
   return -1;
 }
 // Resolve in -> out_dev (device path p/ fopen/launch) e out_alias
-// (Hdd1:\... p/ launch data/autoboot). Loga resolvido ou tentados.
+// (Hdd:\... p/ launch data/autoboot). Loga resolvido ou tentados.
 static int resolve_path(const char* what,const char* in,
                         char* out_dev,size_t cap_dev,
                         char* out_alias,size_t cap_alias){
@@ -99,7 +102,7 @@ static int resolve_path(const char* what,const char* in,
         snprintf(out_dev,cap_dev,"%s",cand);
         snprintf(out_alias,cap_alias,"%s:\\%s",devs[i].alias,rest);
         char b[1400];
-        snprintf(b,sizeof b,"%s resolvido: %s (alias %s)",
+        snprintf(b,sizeof b,"%s resolvido: %s (salvia %s)",
                  what,cand,out_alias);
         log_line(b); return 1; }
     }
@@ -207,6 +210,9 @@ int main(void){
   // modo=launchdata pula o autoboot (core sem patch e sem .cfg).
   if(strcmp(get("modo"),"launchdata"))
     write_autoboot(runner_dev,rom);
+  { char b[1200];
+    snprintf(b,sizeof b,"launch data (formato Salvia): %s",rom);
+    log_line(b); }
   int rc=xsdk_launch(runner,rom,strlen(rom)+1);
   char b[1200]; snprintf(b,sizeof b,"xsdk_launch(%s) -> %d",runner,rc);
   log_line(b);

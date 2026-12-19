@@ -75,7 +75,8 @@ std::string autobootPath(const Config& cfg);  // <cores>/autoboot.ini
 // depois, com a lista de tentados no log de quem chama).
 // Traducao alias Aurora <-> device path do kernel. Hdd1:/Usb0: NAO
 // resolvem no xsdk (drives dele: hdd:, usb0:); fopen/launch usam
-// device path, launch data/autoboot vao em alias (formato Salvia).
+// device path; launch data/autoboot vao no formato que o Salvia
+// monta (Hdd:/Usb0:/Usb1:/Usb2: -- Hdd1: ele NAO monta).
 std::string auroraAliasToDevicePath(const std::string& path);
 std::string devicePathToAuroraAlias(const std::string& path);
 std::vector<std::string> devicePathCandidates(const std::string& path);

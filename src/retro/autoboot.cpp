@@ -155,12 +155,12 @@ std::string autobootPath(const Config& cfg){
 namespace {
 struct DevMap { const char* alias; const char* root; };
 const DevMap kDevs[]={
-  {"Hdd1","\\Device\\Harddisk0\\Partition1"},
+  {"Hdd","\\Device\\Harddisk0\\Partition1"},
   {"Usb0","\\Device\\Mass0"},{"Usb1","\\Device\\Mass1"},
   {"Usb2","\\Device\\Mass2"}};
 int devIndex(const std::string& name){
   static const char* names[][4]={
-    {"Hdd1","hdd","Harddisk0",nullptr},
+    {"Hdd1","Hdd","hdd","Harddisk0"},
     {"Usb0","usb","usb0","Mass0"},
     {"Usb1","usb1","Mass1",nullptr},
     {"Usb2","usb2","Mass2",nullptr}};
@@ -186,6 +186,15 @@ std::string auroraAliasToDevicePath(const std::string& path){
   return path;  // ja device path ou relativo
 }
 std::string devicePathToAuroraAlias(const std::string& path){
+  // Normaliza alias de entrada: Hdd1: (Aurora) -> Hdd: (Salvia
+  // monta Hdd:/Usb0:/Usb1:/Usb2:, Launcher::initDrives; Hdd1:
+  // nao abre la dentro -- bug "nao descompactou" 2026-12-19).
+  size_t colon=path.find(':');
+  if(colon!=std::string::npos&&colon>0){
+    int i=devIndex(path.substr(0,colon));
+    if(i>=0) return std::string(kDevs[i].alias)+":\\"+
+                    stripSep(path.substr(colon+1));
+  }
   for(const DevMap& d:kDevs){
     std::string root=d.root;
     if(lower(path).rfind(lower(root),0)==0)
