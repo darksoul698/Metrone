@@ -19,7 +19,7 @@ Fonte: repo `danibiker/Salvia` (AGPL-3.0), README e `src/` lidos em
 2026-12-19. Nada foi copiado; só o comportamento foi observado.
 
 - **Cada core é um `.xex` próprio** com o frontend embutido
-  (`Nestopia.xex`, `Snes9x.xex` etc. lado a lado na pasta do
+  (`nestopia.xex`, `snes9x.xex` etc. lado a lado na pasta do
   Salvia). Não existe um `salvia.xex` único: abrir qualquer core
   abre o frontend naquele sistema, e de dentro dá para trocar de
   emulador. O pacote de release é a pasta com todos os cores,
@@ -87,7 +87,7 @@ estado `.txt` do Metrone):
 ```
 nome=Super Mario World
 sistema=snes
-core=Usb0:\Salvia\Snes9x.xex
+core=Usb0:\Salvia\snes9x.xex
 rom=Usb0:\roms\snes\Super Mario World (USA).sfc
 ```
 

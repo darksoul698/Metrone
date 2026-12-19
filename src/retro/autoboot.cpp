@@ -134,12 +134,12 @@ std::string resolveRunnerPath(const Config& cfg,
   else {
     // .xex do core dentro da pasta do Salvia (pacote dele).
     static const std::map<std::string,std::string> cores={
-      {"nes","Nestopia.xex"},{"snes","Snes9x.xex"},
-      {"genesis","GenesisPlusGX.xex"},{"sms","GenesisPlusGX.xex"},
-      {"gb","Gambatte.xex"},{"gba","mGBA.xex"},
-      {"pce","BeetlePCE.xex"},{"neogeo","FBNeo.xex"},
-      {"arcade","FBNeo.xex"},{"ps1","PCSXReARMed.xex"},
-      {"n64","Mupen64Plus.xex"}};
+      {"nes","nestopia.xex"},{"snes","snes9x.xex"},
+      {"genesis","genesis-plus-gx.xex"},{"sms","genesis-plus-gx.xex"},
+      {"gb","gambatte.xex"},{"gba","mgba.xex"},
+      {"pce","beetle-pce.xex"},{"neogeo","fbneo.xex"},
+      {"arcade","fbneo.xex"},{"ps1","pcsx-rearmed.xex"},
+      {"n64","mupen64plus.xex"}};
     auto c=cores.find(systemId);
     name=c!=cores.end()?c->second:"salvia_runner.xex";
   }

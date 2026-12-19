@@ -79,21 +79,21 @@ class TestGenerator(unittest.TestCase):
         # retorno e melhorias do Modal Y pre-gravadas.
         import gerar_rom_xex as g
         game = dict(system="psx", clean="Jogo PS1",
-                    rom_file=Path("Jogo PS1.cue"), core="PCSXReARMed.xex",
+                    rom_file=Path("Jogo PS1.cue"), core="pcsx-rearmed.xex",
                     core_override=False)
         txt = g.rom_txt(game, 0x4D541234, r"Usb0:\roms", r"Usb0:\Salvia",
                         r"Hdd1:\Apps\Salvia360", r"Hdd1:\Apps\Series360\default.xex")
-        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\PCSXReARMed.xex", txt)
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\pcsx-rearmed.xex", txt)
         self.assertIn(r"retorno=Hdd1:\Apps\Series360\default.xex", txt)
         self.assertIn("modo=autoboot", txt)
         self.assertIn("shader=2", txt)  # PS1: upscale
         self.assertIn("atalho_opcoes=select+y", txt)
-        game["system"] = "n64"; game["core"] = "Mupen64Plus.xex"; game["rom_file"] = Path("Jogo.z64")
+        game["system"] = "n64"; game["core"] = "mupen64plus.xex"; game["rom_file"] = Path("Jogo.z64")
         txt = g.rom_txt(game, 0x4D541235, r"Usb0:\roms", r"Usb0:\Salvia")
-        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\Mupen64Plus.xex", txt)
-        game["system"] = "snes"; game["core"] = "Snes9x.xex"; game["rom_file"] = Path("Jogo.sfc")
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\mupen64plus.xex", txt)
+        game["system"] = "snes"; game["core"] = "snes9x.xex"; game["rom_file"] = Path("Jogo.sfc")
         txt = g.rom_txt(game, 0x4D541236, r"Usb0:\roms", r"Usb0:\Salvia")
-        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\Snes9x.xex", txt)
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\snes9x.xex", txt)
 
 if __name__ == "__main__":
     unittest.main()
