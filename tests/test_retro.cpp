@@ -362,6 +362,33 @@ int main(){
   RetroGenerateResult gen2=generateRetroShortcut(
       genFake,tabCfg,tab[0].games[1],"Genesis");
   CHECK(gen2.ok&&!gen2.created);  // idempotente
+  // Arte empacotada images.bin (FilePackage v2): offset do indice
+  // e dentro do blob, arquivo = 8+offset. Regressao 2026-12-19.
+  {
+    RgbaImage px; px.w=2; px.h=2;
+    px.rgba={255,0,0,255, 0,255,0,255, 0,0,255,255, 9,9,9,255};
+    std::string png=encodePng(px);
+    std::string pack;
+    auto w32=[&](std::uint32_t v){ for(int i=0;i<4;i++)
+      pack+=(char)((v>>(8*i))&0xFF); };
+    auto w64=[&](std::uint64_t v){ for(int i=0;i<8;i++)
+      pack+=(char)((v>>(8*i))&0xFF); };
+    w32(0x46474B50u); w32(2); pack+=png;
+    std::uint32_t idx=(std::uint32_t)pack.size();
+    w32(1);
+    std::string name="box2d\\Vectorman.png";
+    w32((std::uint32_t)name.size()); pack+=name;
+    w32(0); w64(0); w64(png.size()); w32(idx);
+    RetroTabSystem sysPk; sysPk.id="genesis";
+    sysPk.display="Megadrive"; sysPk.assetsDir="assets\\genesis";
+    genFake.f["assets\\genesis\\images.bin"]=pack;
+    Game gPk=tab[0].games[1]; gPk.coverPath=""; gPk.cartPath="";
+    gPk.backgroundPath="";
+    RetroGenerateResult genPk=generateRetroShortcut(
+        genFake,tabCfg,gPk,sysPk);
+    CHECK(genPk.ok);
+    CHECK(genPk.message.find("arte box2d")!=std::string::npos);
+  }
   // Nome da fileira no formato original + formato do console
   CHECK(tab[0].display=="Megadrive / Genesis");
   CHECK(tab[1].display=="Super Nintendo / Super Famicom");

@@ -212,7 +212,7 @@ void App::drawLibrary(QuadBatcher& batch){
     if(sel) batch.solid({x-8,52,measureText(assets_.font(),15,icons[i])+16,36},0xFF22303Eu,6);
     drawTextQuads(batch,assets_.font(),15,icons[i],x,76,
         i==1?0xFFFFFFFFu:0xFF8FA3B8u,fontTextureId_);
-    if(i==1) batch.solid({x,84,measureText(assets_.font(),15,icons[i]),3},th::kLibFocus);
+    if(i==1) batch.solid({x,88,measureText(assets_.font(),15,icons[i]),3},th::kLibFocus);
   }
   float searchX=th::kCanvasW-th::kMarginX-260;
   bool searchSel=lib_.zone==LibraryZone::Top&&lib_.topIndex==3;
@@ -281,14 +281,14 @@ void App::drawGameOptions(QuadBatcher& batch){
   const LibraryItem* it=focusedLibraryItem();
   if(!it) return;
   auto opts=libraryGameOptions(it->game);
-  float x=390,y=190,w=500,h=96+42*(float)opts.size();
+  float x=390,y=170,w=500,h=128+42*(float)opts.size();
   batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xA6000000u);
   batch.solid({x,y,w,h},0xF2141C26u,8);
   drawTextQuads(batch,assets_.font(),22,
       truncateText(assets_.font(),22,it->game.name,w-56),
-      x+28,y+40,0xFFFFFFFFu,fontTextureId_);
+      x+28,y+42,0xFFFFFFFFu,fontTextureId_);
   drawTextQuads(batch,assets_.font(),15,it->categoryLabel,
-      x+28,y+64,0xFF8FA3B8u,fontTextureId_);
+      x+28,y+68,0xFF8FA3B8u,fontTextureId_);
   { int cw=0,ch=0;  // cartucho/midia do Salvia, se houver
     int tex=pngTexture(it->game.cartPath,cw,ch);
     if(tex>=0&&cw>0&&ch>0){
@@ -297,9 +297,9 @@ void App::drawGameOptions(QuadBatcher& batch){
       batch.image({x+w-tw-24,y+76,tw,th2},tex,{0,0,1,1});
     } }
   for(size_t i=0;i<opts.size();i++){
-    float fy=y+104+42*(float)i;
+    float fy=y+122+42*(float)i;
     if((int)i==gameModalField_)
-      batch.solid({x+16,fy-28,w-32,38},0xFF1F6F43u,4);
+      batch.solid({x+16,fy-27,w-32,40},0xFF1F6F43u,4);
     drawTextQuads(batch,assets_.font(),17,opts[i].label,x+28,fy,
                   0xFFFFFFFFu,fontTextureId_);
   }
@@ -314,7 +314,7 @@ void App::drawSettings(QuadBatcher& batch){
   for(int i=0;i<(int)items.size();i++){
     float y=200+52.0f*i;
     if(i==nav_.settingsIndex)
-      batch.solid({th::kMarginX-14,y-34,560,46},0xFF1F6F43u,6);
+      batch.solid({th::kMarginX-14,y-32,560,44},0xFF1F6F43u,6);
     drawTextQuads(batch,assets_.font(),20,items[i].label,
                   th::kMarginX,y,0xFFFFFFFFu,fontTextureId_);
   }

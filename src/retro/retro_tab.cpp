@@ -329,8 +329,11 @@ static bool readPackedArt(IStateFiles& files,
     std::uint64_t off=u64(o),size=u64(o+8); o+=16;
     std::string norm=name;
     for(char& c:norm) if(c=='/') c='\\';
-    if(lower2(norm)==want&&off+size<=bytes.size())
-      return decodePng(bytes.substr((size_t)off,(size_t)size),out);
+    // offset do indice e dentro do blob: posicao no arquivo =
+    // HEADER_SIZE(8)+offset (FilePackage do Salvia). Sem o +8 a
+    // arte empacotada nunca decodificava (teste 2026-12-19).
+    if(lower2(norm)==want&&8+off+size<=bytes.size())
+      return decodePng(bytes.substr((size_t)(8+off),(size_t)size),out);
   }
   return false;
 }
@@ -353,6 +356,20 @@ static bool findSalviaArt(IStateFiles& files,const Config& cfg,
   dirs.push_back(cfg.retroCoresDir+"\\assets\\"+game.systemId);
   dirs.push_back(cfg.retroCoresDir+"\\assets\\"+
                  retroRomFolder(game.systemId));
+  // Pasta do emu no Salvia pode usar outro nome (megadrive x
+  // genesis, mastersystem x sms...): candidatos por apelido.
+  static const std::map<std::string,std::vector<std::string>>
+      kAssetAliases={{"genesis",{"megadrive","mega-drive"}},
+        {"sms",{"mastersystem","master-system"}},
+        {"psx",{"playstation","ps1"}},
+        {"snes",{"superfamicom","super-nintendo"}},
+        {"nes",{"famicom"}},{"gb",{"gameboy","gbc"}},
+        {"gba",{"gameboyadvance"}},{"n64",{"nintendo64"}},
+        {"megacd",{"segacd","mega-cd"}}};
+  auto al=kAssetAliases.find(game.systemId);
+  if(al!=kAssetAliases.end())
+    for(const std::string& a:al->second)
+      dirs.push_back(cfg.retroCoresDir+"\\assets\\"+a);
   struct Kind{ const char* dir; const char* label; };
   for(Kind k:std::vector<Kind>{{"box2d","box2d"},{"cart","cartucho"},
       {"cartridge","cartucho"},{"box3d","cartucho"},
@@ -458,6 +475,10 @@ RetroGenerateResult generateRetroShortcut(
             r.dir+" (logo "+(hasLogo?"do Salvia":"texto")+
             ", arte "+artKind+
             (coverOk?")":", CAPA FALHOU)");
+  if(std::string(artKind)=="procedural")
+    r.message+="; sem arte no Salvia, esperado box2d\\"+
+        fileStem(lastComponent(game.path))+
+        ".png nos assets dele (fila download libretro)";
   if(!coverOk) r.ok=false;
   return r;
 }

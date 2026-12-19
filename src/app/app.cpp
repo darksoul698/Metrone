@@ -540,10 +540,10 @@ void App::drawRetroModal(QuadBatcher& batch){
   if(!g) return;
   RetroGameOptions o=optionsFor(*g);
   auto fields=retroModalFields(g->systemId,o,retroBadges(*g,0,o));
-  float x=290,y=70,w=700,h=72+36*(float)fields.size();
+  float x=290,y=60,w=700,h=96+38*(float)fields.size();
   batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xA6000000u);
   batch.solid({x,y,w,h},0xF2141C26u,8);
-  drawTextQuads(batch,assets_.font(),22,g->name,x+28,y+38,
+  drawTextQuads(batch,assets_.font(),22,g->name,x+28,y+42,
                 0xFFFFFFFFu,fontTextureId_);
   if(const RetroSystem* rs=findRetroSystem(g->systemId)){
     std::string line=rs->name+" - "+retroFormatLine(*rs);
@@ -555,7 +555,7 @@ void App::drawRetroModal(QuadBatcher& batch){
     if(g->hasCart) seals+=" [cartucho]";
     drawTextQuads(batch,assets_.font(),15,
         truncateText(assets_.font(),15,line+seals,w-56),
-        x+28,y+60,0xFF8FA3B8u,fontTextureId_);
+        x+28,y+68,0xFF8FA3B8u,fontTextureId_);
   }
   { int cw=0,ch=0;
     int cartTex=pngTexture(g->cartPath,cw,ch);
@@ -566,9 +566,9 @@ void App::drawRetroModal(QuadBatcher& batch){
                   {0,0,1,1});
     } }
   for(size_t i=0;i<fields.size();i++){
-    float fy=y+92+36*(float)i;
+    float fy=y+110+38*(float)i;
     bool sel=(int)i==retroModalField_;
-    if(sel) batch.solid({x+16,fy-24,w-32,32},0xFF1F6F43u,4);
+    if(sel) batch.solid({x+16,fy-27,w-32,38},0xFF1F6F43u,4);
     drawTextQuads(batch,assets_.font(),17,fields[i].label,x+28,fy,
                   0xFFB9C6D4u,fontTextureId_);
     drawTextQuads(batch,assets_.font(),17,fields[i].value,x+360,fy,
