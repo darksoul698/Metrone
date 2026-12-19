@@ -27,7 +27,7 @@ FAIXAS = {
     "megadrive": ("Mega Drive", (64, 190, 160)),
     "megacd": ("Mega CD", (2, 119, 189)),
     "sega32x": ("Sega 32X", (40, 53, 147)),
-    "sms": ("Master System", (0, 131, 143)),
+    "sms": ("Master System", (200, 30, 40)),
     "gg": ("Game Gear", (0, 105, 92)),
     "gb": ("Game Boy", (85, 139, 47)),
     "gba": ("Game Boy Advance", (69, 39, 160)),
@@ -64,6 +64,14 @@ FAIXAS = {
     "cannonball": ("Arcade", (249, 168, 37)),
 }
 FAIXA_H = 64  # altura da faixa na capa 424x600
+
+# Padrao nacional reconhecivel: caixa classica brasileira TecToy do
+# Master System e grade quadriculada sobre fundo claro/branco, nome
+# escuro -- diferente do preto do Mega Drive. Sem logo oficial, so
+# padrao de cores/grade + nome. sistema -> (fundo, grade, texto)
+ESTILOS_CLAROS = {
+    "sms": ((245, 245, 242), (170, 175, 180), (20, 20, 24)),
+}
 
 
 def faixa_info(system, display=""):
@@ -159,20 +167,27 @@ def compose_capa(system, display, clean, art=None, com_faixa=True):
     # Faixa preta com grade quadriculada fina na cor do sistema
     # (referencia: caixa original Mega Drive), nome em branco,
     # sem slogan, sem logo oficial.
-    grade = tuple(int(c + (255 - c) * 0.35) for c in cor)
-    d.rectangle([0, 0, w, band - 1], fill=(8, 8, 10))
+    claro = ESTILOS_CLAROS.get((system or "").lower())
+    if claro:
+        fundo, grade, texto_cor = claro
+        linha = grade
+    else:
+        fundo, texto_cor = (8, 8, 10), (255, 255, 255)
+        grade = tuple(int(c + (255 - c) * 0.35) for c in cor)
+        linha = _shade(grade, 0.55)
+    d.rectangle([0, 0, w, band - 1], fill=fundo)
     passo = 14
     for x in range(0, w, passo):
-        d.line([(x, 0), (x, band - 1)], fill=_shade(grade, 0.55), width=1)
+        d.line([(x, 0), (x, band - 1)], fill=linha, width=1)
     for y in range(0, band, passo):
-        d.line([(0, y), (w, y)], fill=_shade(grade, 0.55), width=1)
-    d.rectangle([0, band - 3, w, band - 1], fill=grade)
+        d.line([(0, y), (w, y)], fill=linha, width=1)
+    d.rectangle([0, band - 3, w, band - 1], fill=cor if claro else grade)
     text = nome.upper()
     font = _text_fit(d, text, w - 48, 36)
-    # Placa preta atras do nome p/ grade nao brigar com a leitura.
+    # Placa na cor do fundo atras do nome p/ grade nao brigar.
     tw = d.textlength(text, font=font)
-    d.rectangle([16, 10, 32 + tw, band - 12], fill=(8, 8, 10))
-    d.text((24, band // 2 - 2), text, font=font, fill=(255, 255, 255),
+    d.rectangle([16, 10, 32 + tw, band - 12], fill=fundo)
+    d.text((24, band // 2 - 2), text, font=font, fill=texto_cor,
            anchor="lm")
     return img
 

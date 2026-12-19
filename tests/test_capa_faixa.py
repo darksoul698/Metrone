@@ -18,6 +18,12 @@ class TestCapaFaixa(unittest.TestCase):
         self.assertGreater(gg, gr + 20)
         self.assertNotEqual(img.getpixel((400, 20)), img.getpixel((400, 300)))
 
+    def test_master_system_padrao_tectoy_claro(self):
+        img = capa_faixa.compose_capa("sms", "Master System", "Alex Kidd")
+        r, g, b = img.getpixel((400, 20))
+        self.assertGreater(min(r, g, b), 200)  # fundo claro/branco
+        self.assertEqual(capa_faixa.faixa_info("sms")[0], "Master System")
+
     def test_nomes_e_cores(self):
         self.assertEqual(capa_faixa.faixa_info("snes")[0], "Super Nintendo")
         self.assertEqual(capa_faixa.faixa_info("gb")[0], "Game Boy")
