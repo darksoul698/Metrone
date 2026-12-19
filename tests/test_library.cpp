@@ -84,10 +84,11 @@ int main(){
   assert(libraryScrollTarget(12,6,196)==196);
   // Opcoes do jogo: retro tem gerar + opcoes retro.
   auto opts=libraryGameOptions(v);
-  bool hasGerar=false,hasRetro=false;
+  bool hasGerar=false,hasRetro=false,hasTrapacas=false;
   for(auto& o:opts){ hasGerar|=o.id=="gerar";
-                     hasRetro|=o.id=="retro"; }
-  assert(hasGerar&&hasRetro);
+                     hasRetro|=o.id=="retro";
+                     hasTrapacas|=o.id=="trapacas"; }
+  assert(hasGerar&&hasRetro&&hasTrapacas);
   // Icones/grupos do modal completo (foto): toda opcao tem
   // icone Fluent e grupo; Jogar abre no grupo Jogo.
   for(auto& o:opts){ assert(o.icon>=0xE000); assert(!o.group.empty()); }

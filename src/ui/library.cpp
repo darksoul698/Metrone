@@ -204,9 +204,14 @@ std::vector<LibraryOption> libraryGameOptions(const Game& g){
   std::vector<LibraryOption> out={
       {"jogar","Jogar","Jogo",icon::kPlay},
       {"detalhes","Detalhes","Jogo",icon::kInfo}};
-  if(g.platform==Platform::Retro)
+  if(g.platform==Platform::Retro){
     out.push_back({"gerar","Gerar executavel + capa","Jogo",
                    icon::kDownload});
+    // Trapacas do .cht do Salvia, descricao traduzida (cheats.h).
+    out.push_back({"trapacas",
+        g.hasCheat?"Trapacas (cheats)":"Trapacas (sem .cht)",
+        "Jogo",icon::kStar});
+  }
   out.push_back({"favorito",
       g.favorite?"Remover dos favoritos":"Adicionar aos favoritos",
       "Organizar",g.favorite?icon::kStarFilled:icon::kStar});

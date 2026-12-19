@@ -10,6 +10,7 @@
 #include "paths/state.h"
 #include "system/system_ui.h"
 #include "retro/autoboot.h"
+#include "retro/cheats.h"
 #include "retro/retro_tab.h"
 #include "net/http_factory.h"
 #include "net/libretro.h"
@@ -30,6 +31,10 @@ class App {
   void drawLibrary(QuadBatcher& batch);
   void drawSettings(QuadBatcher& batch);
   void drawGameOptions(QuadBatcher& batch);
+  // Modal de trapacas sobre o modal do jogo: lista do .cht do
+  // Salvia, A liga/desliga gravando cheatN_enable no arquivo.
+  void openCheatModal(const Game& g);
+  void drawCheatModal(QuadBatcher& batch);
   void rebuildLibrary();
   const LibraryItem* focusedLibraryItem() const;
   void toggleLibraryFlag(bool favorite);
@@ -79,6 +84,9 @@ class App {
   std::vector<LibraryItem> libItems_;
   std::vector<LibraryCategory> libCats_;
   bool gameModalOpen_=false; int gameModalField_=0;
+  bool cheatModalOpen_=false; int cheatModalField_=0;
+  std::vector<CheatEntry> cheatEntries_;
+  std::string cheatPath_, cheatGameName_, cheatStatus_;
   StorageInfo storage_;
   RetroOptionsCache retroCache_;   // retro.cache (Modal Y)
   std::vector<RetroTabSystem> retroTab_;  // biblioteca.txt (aba)

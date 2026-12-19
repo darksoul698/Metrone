@@ -8,6 +8,7 @@
 #include "retro/autoboot.h"
 #include "paths/state.h"
 #include "retro/retro_tab.h"
+#include "retro/cheats.h"
 #include "retro/cover_gen.h"
 #include "ui/screens.h"
 using namespace metrone;
@@ -477,6 +478,51 @@ int main(){
   CHECK(genFake.exists(devDir+"\\"+tidHex+".bin"));
   CHECK(genFake.f[devDir+"\\capa.png"].compare(1,3,"PNG")==0);
   CHECK(genRes.message.find("capa")!=std::string::npos);
+  // Trapacas: .cht padrao RetroArch que o Salvia baixa
+  // (data/cheats/<core>/<rom>.cht), parse + liga/desliga
+  // preservando o resto do arquivo + traducao PT.
+  const std::string cht=
+    "cheats = 3\n\n"
+    "cheat0_desc = \"Infinite Health\"\n"
+    "cheat0_code = \"FF00:09\"\n"
+    "cheat0_enable = false\n\n"
+    "cheat1_desc = \"Level Select\"\n"
+    "cheat1_code = \"ABCD-EFGH\"\n"
+    "cheat1_enable = true\n\n"
+    "cheat2_desc = \"Invincibility\"\n"
+    "cheat2_address = \"1234\"\n"
+    "cheat2_value = \"255\"\n";
+  auto cheats=parseCheats(cht);
+  CHECK(cheats.size()==3);
+  CHECK(cheats[0].desc=="Infinite Health"&&!cheats[0].enabled);
+  CHECK(cheats[1].enabled&&cheats[1].code=="ABCD-EFGH");
+  CHECK(cheatsEnabledCount(cheats)==1);
+  std::string chtOn=setCheatEnabled(cht,0,true);
+  CHECK(parseCheats(chtOn)[0].enabled);
+  CHECK(chtOn.find("cheat1_code = \"ABCD-EFGH\"")!=
+        std::string::npos);  // resto intacto
+  std::string chtOff=setCheatEnabled(chtOn,1,false);
+  CHECK(!parseCheats(chtOff)[1].enabled);
+  // Sem cheatN_enable (RA-handled): insere apos desc/address.
+  std::string cht2=setCheatEnabled(cht,2,true);
+  CHECK(parseCheats(cht2)[2].enabled);
+  CHECK(cht2.find("cheat2_value")!=std::string::npos);
+  CHECK(translateCheatDesc("Infinite Health")=="Vida infinita");
+  CHECK(translateCheatDesc("Infinite Lives")=="Vidas infinitas");
+  CHECK(translateCheatDesc("Infinite Ammo")=="Municao infinita");
+  CHECK(translateCheatDesc("Invincibility")=="Invencibilidade");
+  CHECK(translateCheatDesc("Level Select")=="Selecionar fase");
+  CHECK(translateCheatDesc("Player 1 Infinite Energy")==
+        "Jogador 1 energia infinita");
+  CHECK(translateCheatDesc("Moon Jump")=="Pulo lunar");
+  CHECK(translateCheatDesc("Codigo XYZ do autor")==
+        "Codigo XYZ do autor");  // sem traducao: original
+  Game vectCheat; vectCheat.platform=Platform::Retro;
+  vectCheat.systemId="genesis";
+  vectCheat.path="Hdd1:/Apps/Salvia360/roms/Genesis/Vectorman.SMD";
+  Config cheatCfg;
+  CHECK(cheatFilePath(cheatCfg,vectCheat)=="Hdd1:/Apps/Salvia360"
+        "\\data\\cheats\\Genesis Plus GX\\Vectorman.cht");
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("testes retro OK\n");
   return 0;

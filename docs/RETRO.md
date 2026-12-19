@@ -176,6 +176,24 @@ Durante a partida, o atalho de opções continua abrindo o menu
 rápido do Salvia (options, cheats, troca de disco) — o Modal Y é
 para não precisar dele antes de jogar.
 
+### Modal de trapaças (cheats traduzidos)
+
+No modal completo do jogo (X na Biblioteca), a opção **Trapaças
+(cheats)** abre a lista do arquivo que o Salvia baixa:
+`data/cheats/<core libretro>/<nome da ROM>.cht`, formato padrão
+RetroArch (`cheatN_desc`, `cheatN_code`, `cheatN_enable`; variantes
+RA-handled com `address`/`value` também são lidas). A descrição é
+traduzida para português por dicionário local dos termos comuns
+(infinite health → vida infinita, invincibility → invencibilidade,
+level select → selecionar fase...); sem tradução conhecida, mostra
+o original. **A** liga/desliga gravando `cheatN_enable` no próprio
+`.cht`, preservando todas as outras linhas. Sem `.cht`, o modal
+mostra o caminho esperado e como baixar no Salvia (menu Cheats >
+Download cheats). **Limite honesto:** o README do Salvia diz que as
+trapaças começam desligadas a cada carga do jogo; o estado fica
+gravado no arquivo no formato padrão, mas se a build dele zerar na
+abertura, é ligar de novo no menu do jogo — só o console prova.
+
 ## Gerar executáveis: PC ou dentro do próprio config
 
 O mesmo jogo solto pode nascer em dois lugares, mesmo formato:

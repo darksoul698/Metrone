@@ -5,6 +5,7 @@
 #include "theme/theme.h"
 #include "render/text.h"
 #include "system/settings_menu.h"
+#include "retro/cheats.h"
 #include "retro/cover_gen.h"
 #include "ui/icons.h"
 // Tela Biblioteca numa tela so (foto Series360, 2026-12-19):
@@ -76,6 +77,28 @@ bool App::libraryFrame(const PadState& pad){
   e.lt=pad.lt&&!prev.lt; e.rt=pad.rt&&!prev.rt;
   e.start=pad.start&&!prev.start; e.back=pad.back&&!prev.back;
   prev=pad; nav_.prevPad=pad;
+  if(cheatModalOpen_){
+    int count=(int)cheatEntries_.size();
+    if(e.down&&count) cheatModalField_=
+        std::min(count-1,cheatModalField_+1);
+    if(e.up&&count) cheatModalField_=
+        std::max(0,cheatModalField_-1);
+    if(e.b||e.x) cheatModalOpen_=false;  // volta ao modal do jogo
+    else if(e.a&&count){
+      CheatEntry& c=cheatEntries_[cheatModalField_];
+      std::string text;
+      if(files_.readText(cheatPath_,text)&&
+         files_.writeText(cheatPath_,
+             setCheatEnabled(text,c.index,!c.enabled))){
+        c.enabled=!c.enabled;
+        cheatStatus_=std::string(c.enabled?"Ligada: ":"Desligada: ")+
+            translateCheatDesc(c.desc);
+        std::printf("metrone: cheat %d %s em %s\n",c.index,
+            c.enabled?"ligada":"desligada",cheatPath_.c_str());
+      } else cheatStatus_="Nao consegui gravar o .cht";
+    }
+    return true;
+  }
   if(gameModalOpen_){
     const LibraryItem* it=focusedLibraryItem();
     if(!it){ gameModalOpen_=false; return true; }
@@ -96,6 +119,7 @@ bool App::libraryFrame(const PadState& pad){
     if(e.b||e.x) gameModalOpen_=false;
     else if(e.a){
       std::string id=opts[gameModalField_].id;
+      if(id=="trapacas"){ openCheatModal(it->game); return true; }
       gameModalOpen_=false;
       if(id=="jogar"){
         if(it->game.platform==Platform::Retro) launchRetro(it->game);
@@ -315,6 +339,92 @@ void App::drawLibrary(QuadBatcher& batch){
            0xFFFFFFFFu,fontTextureId_);
   hint(batch,assets_,fontTextureId_,fx+52,"Categoria",0xFFD7E2EEu);
   if(gameModalOpen_) drawGameOptions(batch);
+  if(cheatModalOpen_) drawCheatModal(batch);
+}
+void App::openCheatModal(const Game& g){
+  cheatPath_=cheatFilePath(config_,g);
+  cheatGameName_=g.name;
+  cheatEntries_.clear(); cheatModalField_=0; cheatStatus_="";
+  std::string text;
+  if(!cheatPath_.empty()&&files_.readText(cheatPath_,text))
+    cheatEntries_=parseCheats(text);
+  cheatModalOpen_=true;
+  std::printf("metrone: trapacas de %s: %d em %s\n",g.name.c_str(),
+      (int)cheatEntries_.size(),cheatPath_.c_str());
+}
+void App::drawCheatModal(QuadBatcher& batch){
+  batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xCC000000u);
+  const float x=190,y=90,w=900,h=540;
+  batch.solid({x,y,w,h},0xFF14202Cu,10);
+  batch.solid({x,y,w,3},th::kLibFocus,1);
+  drawIcon(batch,assets_.font(),icon::kStar,28,x+28,y+52,
+           0xFFFFFFFFu,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),28,
+      truncateText(assets_.font(),28,
+          "Trapacas - "+cheatGameName_,700),
+      x+68,y+50,0xFFFFFFFFu,fontTextureId_);
+  std::string sub=cheatEntries_.empty()
+      ?"Nenhum .cht para este jogo ainda"
+      :std::to_string(cheatsEnabledCount(cheatEntries_))+" de "+
+       std::to_string(cheatEntries_.size())+" ligadas";
+  drawTextQuads(batch,assets_.font(),15,sub,x+68,y+78,
+                0xFF8FA3B8u,fontTextureId_);
+  if(cheatEntries_.empty()){
+    drawTextQuads(batch,assets_.font(),17,
+        "Baixe no Salvia: abra o jogo, menu Cheats > Download",
+        x+40,y+150,0xFFE8EEF4u,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),17,
+        "cheats. O arquivo esperado e:",
+        x+40,y+182,0xFFE8EEF4u,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),15,
+        truncateText(assets_.font(),15,cheatPath_,820),
+        x+40,y+220,0xFF8FA3B8u,fontTextureId_);
+  }
+  const int visible=8;
+  int first=std::max(0,std::min(cheatModalField_-visible+1,
+      std::max(0,(int)cheatEntries_.size()-visible)));
+  float ry=y+110;
+  for(int i=first;i<(int)cheatEntries_.size()&&
+       i<first+visible;i++){
+    const CheatEntry& c=cheatEntries_[i];
+    bool sel=i==cheatModalField_;
+    batch.solid({x+24,ry,w-48,46},
+        sel?0xFFFFFFFFu:0xFF22303Eu,6);
+    if(sel) batch.solid({x+24,ry,w-48,3},th::kLibFocus,1);
+    // Pilula liga/desliga a esquerda.
+    batch.solid({x+40,ry+9,92,28},
+        c.enabled?0xFF1F6F43u:0xFF3A4A5Au,14);
+    std::string pill=c.enabled?"LIGADA":"DESLIG.";
+    float pw=measureText(assets_.font(),15,pill);
+    drawTextQuads(batch,assets_.font(),15,pill,
+        x+86-pw*0.5f,ry+29,0xFFFFFFFFu,fontTextureId_);
+    std::string label=c.desc.empty()?"Trapaca "+
+        std::to_string(c.index+1):translateCheatDesc(c.desc);
+    drawTextQuads(batch,assets_.font(),17,
+        truncateText(assets_.font(),17,label,560),
+        x+150,ry+30,sel?0xFF14202Cu:0xFFFFFFFFu,fontTextureId_);
+    if(!c.code.empty())
+      drawTextQuads(batch,assets_.font(),15,
+          truncateText(assets_.font(),15,c.code,170),
+          x+w-200,ry+30,sel?0xFF3A4A5Au:0xFF8FA3B8u,
+          fontTextureId_);
+    ry+=54;
+  }
+  if(!cheatStatus_.empty())
+    drawTextQuads(batch,assets_.font(),15,
+        truncateText(assets_.font(),15,cheatStatus_,820),
+        x+40,y+h-58,0xFFFFFF00u,fontTextureId_);
+  drawIcon(batch,assets_.font(),icon::kBtnA,22,x+40,y+h-16,
+           0xFFFFFFFFu,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),15,"Liga/desliga",
+      x+68,y+h-22,0xFFD7E2EEu,fontTextureId_);
+  drawIcon(batch,assets_.font(),icon::kBtnB,22,x+230,y+h-16,
+           0xFFFFFFFFu,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),15,"Voltar",
+      x+258,y+h-22,0xFFD7E2EEu,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),15,
+      "Estado gravado no .cht; o Salvia pode comecar desligado",
+      x+380,y+h-22,0xFF8FA3B8u,fontTextureId_);
 }
 void App::drawGameOptions(QuadBatcher& batch){
   const LibraryItem* it=focusedLibraryItem();
