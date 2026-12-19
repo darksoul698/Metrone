@@ -45,7 +45,7 @@ class TestGenerator(unittest.TestCase):
             [sys.executable, str(Path(__file__).parent.parent /
                                  "tools/gerar_rom_xex.py"),
              "--roms", str(tmp / "roms"), "--out", str(tmp / "Retro"),
-             "--stub", str(tmp / "stub.xex"), *extra],
+             "--stub", str(tmp / "stub.xex"), "--sem-baixar", *extra],
             capture_output=True, text=True)
 
     def setUp(self):
@@ -61,7 +61,7 @@ class TestGenerator(unittest.TestCase):
 
     def test_idempotent_and_preserves_edits(self):
         self.assertEqual(self.run_gen(self.tmp).returncode, 0)
-        dest = self.tmp / "Retro/Super Nintendo/Jogo Teste"
+        dest = self.tmp / "Retro/Super Nintendo / Super Famicom/Jogo Teste"
         txt = (dest / "rom.txt").read_text()
         self.assertIn("titleid=4D54", txt)
         self.assertIn(r"rom=Hdd1:\Apps\Salvia360\roms\snes\Jogo Teste (USA).sfc", txt)

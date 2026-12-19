@@ -216,8 +216,11 @@ def load_patch_catalog(path):
     return out
 
 
-def scan(roms, dats_by_crc, patches_by_crc, thumbs):
-    """Monta a fila: um item por jogo, com o que da p/ enriquecer."""
+def scan(roms, dats_by_crc, patches_by_crc, thumbs, baixar=True):
+    """Monta a fila num passo so: identifica pelo conteudo e ja
+    baixa capa/fundo libretro p/ o cache (nome DAT primeiro).
+    Download falhou: aviso no item e capa procedural com faixa
+    na aplicacao -- nunca jogo sem capa."""
     fila = []
     for game in gen.plan(Path(roms), {}):
         rom = game["rom_file"]
@@ -228,6 +231,18 @@ def scan(roms, dats_by_crc, patches_by_crc, thumbs):
         region, revision = region_revision(meta.get("name", ""))
         capa = gen.find_art(game, thumbs, ["capa"])
         fundo = gen.find_art(game, thumbs, ["fundo"])
+        aviso_capa = ""
+        if baixar and thumbs and (capa is None or fundo is None):
+            import thumb_download
+            names = [meta.get("name", ""), rom.stem, game["clean"]]
+            tsys = gen.THUMB_SYSTEM.get(game["system"], "")
+            if capa is None:
+                capa = thumb_download.ensure_thumb(thumbs, tsys, "capa", names)
+                if capa is None:
+                    aviso_capa = ("capa libretro nao baixada -- "
+                                  "procedural com faixa")
+            if fundo is None:
+                fundo = thumb_download.ensure_thumb(thumbs, tsys, "fundo", names)
         desc_local = rom.with_suffix(".txt")
         item = {
             "sistema": game["system"], "display": game["display"],
@@ -244,6 +259,7 @@ def scan(roms, dats_by_crc, patches_by_crc, thumbs):
             "nome_dat": meta.get("name", ""),
             "capa": str(capa) if capa else "",
             "fundo": str(fundo) if fundo else "",
+            "aviso_capa": aviso_capa,
             "descricao_local": str(desc_local) if desc_local.exists() else "",
             "traducoes": patches_by_crc.get(crc, []),
             "aprovado": False,
@@ -269,6 +285,8 @@ def fila_txt(fila):
                      f"fundo={'sim' if it['fundo'] else 'NAO'} "
                      f"descricao={'sim' if it['descricao_local'] else 'NAO'} "
                      f"traducoes={len(it['traducoes'])}")
+        if it.get("aviso_capa"):
+            lines.append(f"    aviso: {it['aviso_capa']}")
         for t in it["traducoes"]:
             lines.append(f"    traducao {t.get('idioma','?')}: "
                          f"{t.get('titulo','')} ({t.get('formato','?')}, "
@@ -309,7 +327,7 @@ def edit_kv_file(path, updates):
     return new != old
 
 
-def apply_queue(fila, roms, out, titleids):
+def apply_queue(fila, roms, out, titleids, com_faixa=True):
     """Grava itens aprovados: arte Series360, descricao, .opt.
 
     titleids: tabela do gerador {sistema/nome: HEX} p/ nomear arte.
@@ -330,11 +348,22 @@ def apply_queue(fila, roms, out, titleids):
                                       ("fundo", "fundos", s3art.fundo_bin)):
                 dest = out / "series360" / sub / f"{tid}.bin"
                 if not dest.exists():
-                    img = gen.art_image(game, None, kind) \
-                        if not it[kind] else None
-                    if img is None:
+                    # Capa sai com faixa do console embutida
+                    # (capa_faixa via gen.art_image); fundo nao.
+                    if kind == "capa":
+                        art = None
+                        if it[kind]:
+                            from PIL import Image
+                            art = Image.open(it[kind])
+                        import capa_faixa
+                        img = capa_faixa.compose_capa(
+                            game["system"], game["display"],
+                            game["clean"], art, com_faixa)
+                    elif it[kind]:
                         from PIL import Image
                         img = Image.open(it[kind])
+                    else:
+                        img = gen.art_image(game, None, kind)
                     _atomic_write(dest, packer(img))
                     report.append(f"{it['nome']}: {sub}/{tid}.bin")
         desc = ""
@@ -368,7 +397,12 @@ def main(argv=None):
     ap.add_argument("--roms", required=True, help="roms/<sistema>/")
     ap.add_argument("--out", required=True, help="saida (fila + pacote)")
     ap.add_argument("--dats", help="pasta com .dat do libretro-database")
-    ap.add_argument("--thumbs", help="cache libretro-thumbnails")
+    ap.add_argument("--thumbs",
+                    help="cache libretro-thumbnails (padrao: "
+                         "<out>/.thumbs-cache, baixado no scan)")
+    ap.add_argument("--sem-baixar", action="store_true",
+                    help="nao baixar capas (padrao: baixa; falha "
+                         "vira procedural com faixa + aviso)")
     ap.add_argument("--patches", help="catalogo JSON de patches/traducoes")
     ap.add_argument("--titleids", help="titleids.json do gerador")
     ap.add_argument("--aplicar", action="store_true",
@@ -376,6 +410,8 @@ def main(argv=None):
     ap.add_argument("--salvia-cfg", help="salvia.cfg p/ editar com --cfg")
     ap.add_argument("--cfg", action="append", default=[],
                     help="chave=valor p/ salvia.cfg (repetivel, backup .bak)")
+    ap.add_argument("--sem-faixa", action="store_true",
+                    help="capa sem faixa embutida (padrao: com faixa)")
     args = ap.parse_args(argv)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -395,13 +431,16 @@ def main(argv=None):
         fila = json.loads(fila_path.read_text(encoding="utf-8"))
         titleids = json.loads(Path(args.titleids).read_text()) \
             if args.titleids and Path(args.titleids).exists() else {}
-        for line in apply_queue(fila, args.roms, out, titleids):
+        for line in apply_queue(fila, args.roms, out, titleids,
+                                com_faixa=not args.sem_faixa):
             print(" ", line)
         print(f"{sum(1 for i in fila if i.get('aprovado'))} aprovado(s) aplicado(s)")
         return 0
 
     fila = scan(args.roms, load_dats(args.dats),
-                load_patch_catalog(args.patches), args.thumbs)
+                load_patch_catalog(args.patches),
+                args.thumbs or str(out / ".thumbs-cache"),
+                baixar=not args.sem_baixar)
     # Preserva aprovacoes anteriores ao revarrer.
     if fila_path.exists():
         old = {(i["sistema"], i["crc32"]): i.get("aprovado")

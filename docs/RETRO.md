@@ -225,9 +225,29 @@ Usb0:\Retro\<Sistema>\<Nome do Jogo>\
 
 O scanner varre `roms/<sistema>/`, ignora lixo/BIOS/auxiliares,
 deduplica `.cue`+`.bin`, detecta MSU-1 e ordena por nome. A pasta
-decide o sistema. Capa/fundo do cache libretro-thumbnails; sem
-capa, fallback procedural com faixa lateral. Nada é baixado
-sozinho (`retro_baixar_capas=0` padrão).
+decide o sistema.
+
+### Capas com faixa embutida (fluxo num passo só)
+
+`tools/gerar_rom_xex.py` e `tools/enriquecer_salvia.py` fazem tudo
+de uma vez: identificar o jogo pelo conteúdo (CRC/header/DAT) →
+baixar capa/fundo do libretro-thumbnails para o cache local
+(`<out>/.thumbs-cache`, uso pessoal, `--sem-baixar` desliga) →
+embutir a faixa do console na capa (`tools/capa_faixa.py`: topo
+colorido com o nome original — Mega Drive, Super Nintendo, Game
+Boy, PlayStation... — sem logo oficial) → emitir stub `.xex` +
+`rom.txt` + `capa.png` 424×600 ao lado e, com `--series360`,
+`capas/<TitleID>.bin` S3DV 424×600 + `fundos/<TitleID>.bin` S3DB.
+A arte entra abaixo da faixa sem deformar. Se o download falhar,
+capa procedural com faixa e aviso na fila/saída — nunca jogo sem
+capa. `--sem-faixa` devolve a capa limpa.
+
+Como a faixa já vai embutida, a faixa lateral do Series360 pode
+ficar oculta para não duplicar: `faixa=0` no `config.ini` dele
+(global; `faixas.txt` força variante por jogo). No Salvia não há
+faixa de capa para ocultar — a arte dele é `assets/<emu>/box2d/`.
+
+Amostras p/ aprovação: `dist/amostras-capas/` (PNG + .bin).
 
 ## Config (`config.ini`)
 

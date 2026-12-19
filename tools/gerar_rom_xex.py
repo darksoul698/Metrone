@@ -27,24 +27,26 @@ import argparse, hashlib, json, re, struct, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import s3art
+import capa_faixa
+import thumb_download
 
 # sistema (pasta no Salvia) -> (nome exibido, core .xex, extensoes)
 # Nomes de core sao os do pacote Salvia; conferir/ajustar com
 # --core-map JSON {"snes": "Snes9x.xex", ...} se o pacote diferir.
 SYSTEMS = {
-    "nes":     ("NES", "Nestopia.xex", {"nes", "fds", "unf", "unif", "zip"}),
-    "snes":    ("Super Nintendo", "Snes9x.xex",
+    "nes":     ("NES / Famicom", "Nestopia.xex", {"nes", "fds", "unf", "unif", "zip"}),
+    "snes":    ("Super Nintendo / Super Famicom", "Snes9x.xex",
                 {"sfc", "smc", "fig", "gd3", "gd7", "dx2", "bsx", "swc", "zip"}),
-    "genesis": ("Mega Drive", "Genesis-Plus-GX.xex", {"md", "gen", "smd", "bin", "zip"}),
-    "megadrive": ("Mega Drive", "Genesis-Plus-GX.xex", {"md", "gen", "smd", "bin", "zip"}),
-    "sms":     ("Master System", "Genesis-Plus-GX.xex", {"sms", "bms", "sg", "zip"}),
-    "gb":      ("Game Boy", "Gambatte.xex", {"gb", "gbc", "zip"}),
+    "genesis": ("Megadrive / Genesis", "Genesis-Plus-GX.xex", {"md", "gen", "smd", "bin", "zip"}),
+    "megadrive": ("Megadrive / Genesis", "Genesis-Plus-GX.xex", {"md", "gen", "smd", "bin", "zip"}),
+    "sms":     ("Master System / SG-1000", "Genesis-Plus-GX.xex", {"sms", "bms", "sg", "zip"}),
+    "gb":      ("Game Boy / Game Boy Color", "Gambatte.xex", {"gb", "gbc", "zip"}),
     "gba":     ("Game Boy Advance", "mgba.xex", {"gba", "zip"}),
-    "pce":     ("PC Engine", "beetle-pce.xex", {"pce", "zip"}),
+    "pce":     ("PC Engine / TurboGrafx-16", "beetle-pce.xex", {"pce", "zip"}),
     "psx":     ("PlayStation", "pcsxr-360.xex",
                 {"cue", "chd", "m3u", "pbp", "iso", "img", "mdf", "cbn"}),
     "n64":     ("Nintendo 64", "xbox64.xex", {"n64", "z64", "v64", "zip"}),
-    "fbneo":   ("Arcade", "mame-2003-plus.xex", {"zip", "7z"}),
+    "fbneo":   ("Arcade FBNeo", "mame-2003-plus.xex", {"zip", "7z"}),
     "arcade":  ("Arcade", "mame-2003-plus.xex", {"zip", "7z"}),
     # Pastas reais de roms/ do dono (foto 2026-12-19, 39 pastas).
     # fbneo/mame2003 -> mame-2003-plus.xex: nao ha fbneo.xex na
@@ -54,25 +56,33 @@ SYSTEMS = {
     "amiga500": ("Amiga 500", "puae.xex", {"adf", "hdf", "zip", "lha"}),
     "amiga1200": ("Amiga 1200", "puae2021.xex", {"adf", "hdf", "zip", "lha"}),
     "amigacd32": ("Amiga CD32", "puae2021.xex", {"cue", "chd", "iso", "bin"}),
-    "atari800": ("Atari 800", "atari-800.xex", {"atr", "xfd", "atr", "zip", "cas"}),
+    "atari800": ("Atari 8-bit", "atari-800.xex", {"atr", "xfd", "atr", "zip", "cas"}),
     "atari2600": ("Atari 2600", "stella2014.xex", {"a26", "bin", "zip"}),
     "atari5200": ("Atari 5200", "atari-800.xex", {"a52", "bin", "zip"}),
-    "lynx":    ("Atari Lynx", "beetle-lynx.xex", {"lnx", "zip"}),
+    "atarilynx": ("Atari Lynx", "beetle-lynx.xex", {"lnx", "zip"}),
     "c64":     ("Commodore 64", "frodo-c64_sc.xex", {"d64", "t64", "prg", "crt", "zip"}),
-    "cannonball": ("Cannonball", "cannonball.xex", {"zip"}),
-    "dos":     ("DOS", "dosbox-pure.xex", {"zip", "exe", "com", "bat", "iso", "cue"}),
+    "cannonball": ("OutRun (Cannonball)", "cannonball.xex", {"zip"}),
+    "dos":     ("MS-DOS", "dosbox-pure.xex", {"zip", "exe", "com", "bat", "iso", "cue"}),
     "gg":      ("Game Gear", "Genesis-Plus-GX.xex", {"gg", "zip"}),
-    "mame2003": ("Arcade", "mame-2003-plus.xex", {"zip", "7z"}),
-    "megacd":  ("Mega CD", "Genesis-Plus-GX.xex", {"cue", "chd", "iso", "bin", "m3u"}),
+    "mame2003": ("M.A.M.E.", "mame-2003-plus.xex", {"zip", "7z"}),
+    "megacd":  ("Mega CD / Sega CD", "Genesis-Plus-GX.xex", {"cue", "chd", "iso", "bin", "m3u"}),
     "msx":     ("MSX", "blueMSX.xex", {"rom", "mx1", "dsk", "zip"}),
-    "msx2":    ("MSX2", "blueMSX.xex", {"rom", "mx2", "dsk", "zip"}),
+    "msx2":    ("MSX / MSX2 / MSX2+", "blueMSX.xex", {"rom", "mx2", "dsk", "zip"}),
     "ngp":     ("Neo Geo Pocket", "beetle-ngp.xex", {"ngp", "ngc", "zip"}),
-    "vb":      ("Virtual Boy", "beetle-vb.xex", {"vb", "zip"}),
-    "wswan":   ("WonderSwan", "beetle-wswan.xex", {"ws", "wsc", "zip"}),
+    "virtualboy": ("Virtual Boy", "beetle-vb.xex", {"vb", "zip"}),
+    "wonderswan": ("WonderSwan / Color", "beetle-wswan.xex", {"ws", "wsc", "zip"}),
     "x68000":  ("Sharp X68000", "px68k.xex", {"dim", "img", "d88", "zip", "hdf"}),
     "scummvm": ("ScummVM", "scummvm.xex", {"zip", "scummvm"}),
-    "doom":    ("Doom", "prboom.xex", {"wad", "zip"}),
+    "prboom":  ("Doom", "prboom.xex", {"wad", "zip"}),
     "quake":   ("Quake", "tyrquake.xex", {"pak", "zip"}),
+    "pcecd":   ("PC Engine CD / TurboGrafx-CD", "beetle-pce.xex",
+                {"cue", "chd", "ccd", "toc", "m3u", "zip"}),
+    "pcfx":    ("PC-FX / SuperGrafx", "beetle-pce-fx.xex",
+                {"pce", "sgx", "cue", "chd", "zip"}),
+    "sega32x": ("Sega 32X", "picodrive.xex", {"32x", "zip"}),
+    "spectrum": ("ZX Spectrum", "mame-2003-plus.xex", {"zip"}),
+    "ngp-beetle": ("Neo Geo Pocket (Beetle)", "beetle-ngp.xex",
+                {"zip", "ngp", "ngc", "ngpc", "npc"}),
 }
 TITLE_PREFIX = 0x4D540000  # "MT" + 16 bits de hash
 # Pasta libretro-thumbnails por sistema (convencao do src/retro).
@@ -268,13 +278,36 @@ def find_art(game, thumbs, kinds):
     return None
 
 
-def art_image(game, thumbs, kind):
+AVISOS_ARTE = []  # download falhou -> procedural (nunca sem capa)
+
+
+def art_image(game, thumbs, kind, com_faixa=True, baixar=True):
+    """Capa 424x600 com faixa do console embutida (capa_faixa).
+
+    Fluxo num passo so: arte local/cache -> download libretro-
+    thumbnails p/ o cache (uso pessoal) -> faixa embutida. Se o
+    download falhar, corpo procedural com faixa + aviso em
+    AVISOS_ARTE. Fundo segue sem faixa.
+    """
     from PIL import Image
     src = find_art(game, thumbs, [kind])
+    if src is None and baixar and thumbs:
+        names = [game.get("nome_dat", ""), game["rom_file"].stem,
+                 game["clean"]]
+        src = thumb_download.ensure_thumb(
+            thumbs, THUMB_SYSTEM.get(game["system"], ""), kind, names)
+        if src is None and kind == "capa":
+            AVISOS_ARTE.append(
+                f"{game['display']}/{game['clean']}: capa libretro "
+                "nao baixada -- procedural com faixa")
+    if kind == "capa":
+        art = Image.open(src) if src else None
+        return capa_faixa.compose_capa(game["system"], game["display"],
+                                       game["clean"], art, com_faixa)
     if src:
         return Image.open(src)
-    w, h = (s3art.CAPA_W, s3art.CAPA_H) if kind == "capa" else (s3art.FUNDO_W, s3art.FUNDO_H)
-    return s3art.procedural(game["clean"], game["display"], w, h,
+    return s3art.procedural(game["clean"], game["display"],
+                            s3art.FUNDO_W, s3art.FUNDO_H,
                             game["system"] + "/" + game["clean"])
 
 
@@ -351,7 +384,10 @@ def emit_series360(games_tids, args):
             if dest.exists() and not args.force_art:
                 continue
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(packer(art_image(game, args.thumbs, kind)))
+            dest.write_bytes(packer(art_image(
+                game, args.thumbs, kind,
+                com_faixa=not getattr(args, "sem_faixa", False),
+                baixar=not getattr(args, "sem_baixar", False))))
     if args.dry_run:
         return
     root.mkdir(parents=True, exist_ok=True)
@@ -429,16 +465,27 @@ def main(argv=None):
                     help="gera pacote Series360 (capas/fundos .bin + colecoes)")
     ap.add_argument("--series360-dir",
                     help="copia da pasta Series360 no PC p/ mesclar com backup")
-    ap.add_argument("--thumbs", help="raiz do cache libretro-thumbnails")
+    ap.add_argument("--thumbs",
+                    help="cache libretro-thumbnails (padrao: "
+                         "<out>/.thumbs-cache, baixado no fluxo)")
+    ap.add_argument("--sem-baixar", action="store_true",
+                    help="nao baixar capas (padrao: baixa p/ o cache; "
+                         "falha vira procedural com faixa + aviso)")
     ap.add_argument("--console-retro", default=r"Usb0:\Retro",
                     help=r"onde a arvore Retro/ mora no console")
     ap.add_argument("--colecao-por-sistema", action="store_true",
                     help="uma colecao por sistema (padrao: Retrogames)")
     ap.add_argument("--force-art", action="store_true",
                     help="sobrescreve capa/fundo .bin existente")
+    ap.add_argument("--sem-faixa", action="store_true",
+                    help="capa sem faixa embutida (padrao: faixa do "
+                         "console na capa; ocultar a do Series360 "
+                         "com faixa=0 no config.ini dele)")
     args = ap.parse_args(argv)
 
     roms, out = Path(args.roms), Path(args.out)
+    if not args.thumbs:
+        args.thumbs = str(out / ".thumbs-cache")
     stub = Path(args.stub).read_bytes()
     core_map = json.loads(Path(args.core_map).read_text()) if args.core_map else {}
     table_path = out / "titleids.json"
@@ -465,15 +512,20 @@ def main(argv=None):
         # Nao sobrescreve rom.txt editado a mao (ips/som/opcoes do dono).
         if not txt_path.exists():
             txt_path.write_text(txt, encoding="utf-8")
-        capa = game["rom_file"].with_suffix(".png")
-        if capa.exists() and not (dest / "capa.png").exists():
-            (dest / "capa.png").write_bytes(capa.read_bytes())
+        # capa.png ao lado do stub: mesma arte da dash (424x600,
+        # faixa embutida) p/ Aurora/Metrone lerem sem o .bin.
+        if not (dest / "capa.png").exists():
+            art_image(game, args.thumbs, "capa",
+                      com_faixa=not args.sem_faixa,
+                      baixar=not args.sem_baixar).save(dest / "capa.png")
     if args.series360 or args.series360_dir:
         emit_series360(games_tids, args)
     if not args.dry_run:
         out.mkdir(parents=True, exist_ok=True)
         table_path.write_text(json.dumps(table, indent=1, sort_keys=True),
                               encoding="utf-8")
+    for aviso in AVISOS_ARTE:
+        print("aviso:", aviso)
     print(f"{len(games)} jogo(s)" + (" (dry-run, nada gravado)" if args.dry_run else ""))
     return 0
 

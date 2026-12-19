@@ -57,7 +57,7 @@ def test_aplicar_e_cfg():
         roms, dats, patches = make_tree(root)
         out = root / "out"
         assert enr.main(["--roms", str(roms), "--out", str(out),
-                         "--dats", str(dats), "--patches", str(patches)]) == 0
+                         "--dats", str(dats), "--patches", str(patches), "--sem-baixar"]) == 0
         fila = json.loads((out / "fila.json").read_text())
         fila[0]["aprovado"] = True
         (out / "fila.json").write_text(json.dumps(fila))
