@@ -78,7 +78,7 @@ int main(){
   CHECK(fontAssetPath(c)=="assets/fontes/fontes_alt_c_hd.bin");
   CHECK(bannerAssetPath(c,Platform::Xbox360)=="assets/faixas/faixa_xbla.bin");
   Config d;
-  CHECK(fontAssetPath(d)=="assets/fontes/fontes.bin");
+  CHECK(fontAssetPath(d)=="assets/fontes/fontes_hd.bin");
   CHECK(bannerAssetPath(d,Platform::Indie)=="assets/faixas/faixa_indie.bin");
   CHECK(parseConfig("fonte=lixo\nfaixa_variante=lixo\n").fontFamily=="padrao");
   if(failures){ std::printf("%d teste(s) de assets falharam\n",failures); return 1; }

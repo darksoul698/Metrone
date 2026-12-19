@@ -23,7 +23,7 @@ struct Config {
   // Assets externos .bin (docs/ASSETS.md): fonte/faixa fora do .xex
   std::string fontFamily="padrao";  // padrao | alternativa
   bool compactText=false;           // variante _c da fonte
-  bool hdFont=false;                // variante _hd (atlas 150%)
+  bool hdFont=true;                // variante _hd (atlas 150%)
   bool showBanner=true;             // faixa lateral na capa
   std::string bannerVariant="auto"; // auto | 360 | xbla | indie | xbox | homebrew
   // Retrogames (docs/RETRO.md): ROM na biblioteca, core libretro.

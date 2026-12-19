@@ -291,6 +291,88 @@ static bool readArtPng(IStateFiles& files,const std::string& alias,
       return true;
   return false;
 }
+
+// Arte do Salvia: 1) images.bin empacotado (box2d/<stem>.png dentro
+// do pacote, formato v2: magic+versao+blob+indice+indexOffset);
+// 2) solta em assets/<emu>/box2d|cart|snap|snaptit. Variantes de
+// nome/regiao: stem da ROM, nome do jogo, + (USA)/(USA, Europe)/...
+// Sem isso Vectorman.SMD procurava so Vectorman.png e caia no
+// procedural mesmo com arte baixada (foto 2026-12-19).
+static bool readPackedArt(IStateFiles& files,
+                          const std::string& assetsDir,
+                          const std::string& rel,RgbaImage& out){
+  if(assetsDir.empty()) return false;
+  std::string bytes;
+  bool got=false;
+  for(const std::string& cand:
+      devicePathCandidates(joinWin(assetsDir,"images.bin")))
+    if(files.readText(cand,bytes)){ got=true; break; }
+  if(!got||bytes.size()<16) return false;
+  auto u32=[&](size_t o){ return (std::uint32_t)(std::uint8_t)bytes[o]|
+    ((std::uint32_t)(std::uint8_t)bytes[o+1]<<8)|
+    ((std::uint32_t)(std::uint8_t)bytes[o+2]<<16)|
+    ((std::uint32_t)(std::uint8_t)bytes[o+3]<<24); };
+  if(u32(0)!=0x46474B50u) return false;
+  size_t idx=u32(bytes.size()-4);
+  if(idx+4>bytes.size()) return false;
+  std::uint32_t count=u32(idx); size_t o=idx+4;
+  std::string want=lower2(rel);
+  for(std::uint32_t i=0;i<count&&o+4<=bytes.size();i++){
+    std::uint32_t nl=u32(o); o+=4;
+    if(o+nl+4>bytes.size()) return false;
+    std::string name=bytes.substr(o,nl); o+=nl;
+    std::uint32_t tl=u32(o); o+=4+tl;
+    if(o+16>bytes.size()) return false;
+    auto u64=[&](size_t q){ std::uint64_t v=0;
+      for(int k=7;k>=0;k--) v=(v<<8)|(std::uint8_t)bytes[q+k];
+      return v; };
+    std::uint64_t off=u64(o),size=u64(o+8); o+=16;
+    std::string norm=name;
+    for(char& c:norm) if(c=='/') c='\\';
+    if(lower2(norm)==want&&off+size<=bytes.size())
+      return decodePng(bytes.substr((size_t)off,(size_t)size),out);
+  }
+  return false;
+}
+static bool findSalviaArt(IStateFiles& files,const Config& cfg,
+                          const Game& game,
+                          const RetroTabSystem& sys,
+                          RgbaImage& art,const char*& kind){
+  std::string romFile=lastComponent(game.path);
+  std::string stem=fileStem(romFile);
+  std::vector<std::string> names;
+  auto add=[&](const std::string& n){
+    if(!n.empty()&&std::find(names.begin(),names.end(),n)==names.end())
+      names.push_back(n); };
+  add(stem); add(game.name);
+  for(const char* reg:{" (USA)"," (USA, Europe)"," (Europe)",
+                       " (World)"," (Japan)"," (Brazil)"}){
+    add(stem+reg); add(game.name+reg); }
+  std::vector<std::string> dirs;
+  if(!sys.assetsDir.empty()) dirs.push_back(sys.assetsDir);
+  dirs.push_back(cfg.retroCoresDir+"\\assets\\"+game.systemId);
+  dirs.push_back(cfg.retroCoresDir+"\\assets\\"+
+                 retroRomFolder(game.systemId));
+  struct Kind{ const char* dir; const char* label; };
+  for(Kind k:std::vector<Kind>{{"box2d","box2d"},{"cart","cartucho"},
+      {"cartridge","cartucho"},{"box3d","cartucho"},
+      {"snap","snap"},{"snaptit","snap"}})
+    for(const std::string& d:dirs)
+      for(const std::string& n:names){
+        std::string rel=std::string(k.dir)+"\\"+n+".png";
+        if(readPackedArt(files,d,rel,art)||
+           readArtPng(files,joinWin(d,rel),art)){
+          kind=k.label;
+          std::printf("metrone: arte %s em %s\\%s\n",k.label,
+                      d.c_str(),rel.c_str());
+          return true;
+        }
+      }
+  std::printf("metrone: arte nao achada; esperado box2d\\%s.png "
+              "em %s (ou images.bin)\n",stem.c_str(),
+              dirs.empty()?"?":dirs[0].c_str());
+  return false;
+}
 RetroGenerateResult generateRetroShortcut(
     IStateFiles& files,const Config& cfg,const Game& game,
     const RetroTabSystem& sys){
@@ -361,6 +443,7 @@ RetroGenerateResult generateRetroShortcut(
   else if(readArtPng(files,game.cartPath,art)) artKind="cartucho";
   else if(readArtPng(files,game.backgroundPath,art))
     artKind="snap";
+  else findSalviaArt(files,cfg,game,sys,art,artKind);
   RgbaImage cover=composeRetroCover(game.systemId,display,
                                     game.name,logo,art);
   char tidHex[16];

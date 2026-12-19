@@ -64,7 +64,9 @@ class XsdkPlatform : public IPlatform {
     std::uint32_t w=0,h=0;
     if(!ok(xsdk_present_open(XSDK_DISPLAY_720P,2,1,&w,&h),
            "xsdk_present_open")) return false;
-    xsdk_log_write("metrone: display %ux%u",(unsigned)w,(unsigned)h);
+    xsdk_log_write("metrone: display %ux%u (xsdk so 720p; scaler do "
+        "console escala p/ saida, sem backbuffer 1080p na API)",
+        (unsigned)w,(unsigned)h);
     if(!ok(xsdk_text_open(),"xsdk_text_open"))
       xsdk_log_write("metrone: texto reserva xsdk INDISPONIVEL");
     else textOpen_=true;
@@ -184,9 +186,19 @@ class XsdkPlatform : public IPlatform {
     totalB=(std::uint64_t)v.f_blocks*v.f_frsize;
     return totalB>0;
   }
-  bool launchTitle(const std::string& path) override {
+  bool launchTitle(const std::string& path,
+                   const std::string& launchData="") override {
     if(path.empty()) return false;
-    int r=xsdk_launch(path.c_str(),nullptr,0);
+    // Salvia loadGameAtStart: launch data = string do caminho da ROM
+    // (XSetLaunchData texto+NUL); sem ela cai no menu (bug 2026-12-19:
+    // plano tinha launchData mas ninguem passava ao xsdk_launch).
+    xsdk_log_write("metrone: launch runner=%s launchData=%s (%u bytes)",
+        path.c_str(),launchData.c_str(),
+        (unsigned)(launchData.empty()?0:launchData.size()+1));
+    int r=launchData.empty()
+        ? xsdk_launch(path.c_str(),nullptr,0)
+        : xsdk_launch(path.c_str(),launchData.c_str(),
+                      launchData.size()+1);
     xsdk_log_write("metrone: launch %s -> %d",path.c_str(),r);
     return r==0;
   }

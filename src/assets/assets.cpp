@@ -30,7 +30,9 @@ std::string bannerAssetPath(const Config& cfg,Platform platform){
 bool Assets::loadFont(const Config& cfg){
   std::vector<std::uint8_t> bytes;
   Font parsed;
-  if(reader_(fontAssetPath(cfg),bytes)&&
+  Config semHd=cfg; semHd.hdFont=false;
+  if((reader_(fontAssetPath(cfg),bytes)||
+      (cfg.hdFont&&reader_(fontAssetPath(semHd),bytes)))&&
      parseFont(bytes.data(),bytes.size(),parsed)){
     font_=std::move(parsed);
     fontFromFile_=true;

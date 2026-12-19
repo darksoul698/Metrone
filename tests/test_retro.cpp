@@ -305,7 +305,8 @@ int main(){
   // Maquina de estado: RB entra, navega, A lanca, X gera, B volta
   NavState nav; PadState pad;
   pad.rb=true; navigate(nav,pad,{3,3},10,{2,1});
-  CHECK(nav.screen==Screen::RetroTab);
+  CHECK(nav.screen==Screen::Library);  // retro virou categoria
+  nav.screen=Screen::RetroTab;
   pad=PadState{}; navigate(nav,pad,{3,3},10,{2,1});
   pad.right=true; navigate(nav,pad,{3,3},10,{2,1});
   CHECK(nav.retroCol==1);

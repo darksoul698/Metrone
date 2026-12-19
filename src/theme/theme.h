@@ -15,7 +15,7 @@ inline constexpr float kRowLabelReserve = 71.0f;  // reserva do rotulo
 inline constexpr float kCornerRadius = 4.0f;
 inline constexpr float kCornerRadiusMax = 6.0f;   // clamp duro do SDF
 inline constexpr std::uint32_t kBgTop = 0xFF0B0F14u;    // fundo escuro
-inline constexpr std::uint32_t kBgBottom = 0xFF1C2836u; // gradiente Series
+inline constexpr std::uint32_t kBgBottom = 0xFF121A24u; // gradiente Series
 inline constexpr float kRowTitleGap = 14.0f;     // titulo acima da fileira
 inline constexpr float kTileNamePad = 8.0f;      // nome dentro do tile
 inline constexpr float kTileScrimH = 30.0f;      // faixa escura do nome
@@ -59,6 +59,6 @@ inline constexpr float kLibTileStepX = 145.125f;
 inline constexpr float kLibTileH = 178.0f;   // retrato x1,41
 inline constexpr float kLibTileStepY = 196.0f;
 inline constexpr std::uint32_t kLibFocus = 0xFF52C234u;  // verde foto
-inline constexpr std::uint32_t kLibPanel = 0xFF161E28u;
+inline constexpr std::uint32_t kLibPanel = 0xFF0E141Cu;
 inline constexpr std::uint32_t kEmptyPanel = 0x961E1E1Eu;
 } // namespace metrone::theme

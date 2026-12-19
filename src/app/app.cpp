@@ -162,7 +162,9 @@ bool App::launchRetro(const Game& g){
               g.name.c_str(),plan.runnerPath.c_str(),
               plan.useAutoboot?"autoboot":"launchdata",
               maskSecret(config_.raToken).c_str());
-  return platform_.launchTitle(plan.runnerPath);
+  std::printf("metrone: launchData=%s autoboot=%s\n",
+              plan.launchData.c_str(),plan.autobootFile.c_str());
+  return platform_.launchTitle(plan.runnerPath,plan.launchData);
 }
 void App::restoreReturnMarker(){
   std::string text; ReturnMarker m;
@@ -406,7 +408,7 @@ void App::drawTile(QuadBatcher& batch,const Rect& r,const Game& game,
       return;
     }
   }
-  if(config_.showBanner){
+  if(config_.showBanner&&game.platform!=Platform::Retro){
     bannerW=r.h*th::kBannerRatio;
     int tex=bannerTexture(platform_,assets_,config_,game.platform,
                           bannerTextureIds_);

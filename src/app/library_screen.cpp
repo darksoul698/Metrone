@@ -154,7 +154,7 @@ void App::drawLibrary(QuadBatcher& batch){
                   th::kLibCatX,92,0xFFFFFFFFu,fontTextureId_);
     float y=150;
     int first=std::max(0,std::min(lib_.category-5,
-        std::max(0,(int)libCats_.size()-11)));
+        std::max(0,(int)libCats_.size()-10)));
     for(int i=first;i<(int)libCats_.size();i++){
       bool sel=i==lib_.category;
       bool zoneFocus=sel&&lib_.zone==LibraryZone::Categories;
@@ -174,7 +174,7 @@ void App::drawLibrary(QuadBatcher& batch){
             fontTextureId_);
       }
       y+=th::kLibCatRowH;
-      if(y>560) break;  // resto rola com LT/RT (M3: rolagem lista)
+      if(y>530) break;  // nao invade armazenamento  // resto rola com LT/RT (M3: rolagem lista)
     }
     // Armazenamento (foto): anel % + livre/total, se a API der.
     static bool storageTried=false;
@@ -205,27 +205,28 @@ void App::drawLibrary(QuadBatcher& batch){
   }
   // Topo: icones home/biblioteca/config + busca + ordenar.
   const char* icons[3]={"Inicio","Biblioteca","Config"};
+  const float iconX[3]={gridX+90,gridX+180,gridX+300};
   for(int i=0;i<3;i++){
-    float x=gridX+120+i*64;
+    float x=iconX[i];
     bool sel=lib_.zone==LibraryZone::Top&&lib_.topIndex==i;
-    if(sel) batch.solid({x-8,52,56,36},0xFF22303Eu,6);
+    if(sel) batch.solid({x-8,52,measureText(assets_.font(),15,icons[i])+16,36},0xFF22303Eu,6);
     drawTextQuads(batch,assets_.font(),15,icons[i],x,76,
         i==1?0xFFFFFFFFu:0xFF8FA3B8u,fontTextureId_);
-    if(i==1) batch.solid({x,84,44,3},th::kLibFocus);
+    if(i==1) batch.solid({x,84,measureText(assets_.font(),15,icons[i]),3},th::kLibFocus);
   }
-  float searchX=th::kCanvasW-360;
+  float searchX=th::kCanvasW-th::kMarginX-260;
   bool searchSel=lib_.zone==LibraryZone::Top&&lib_.topIndex==3;
-  batch.solid({searchX,48,300,40},
+  batch.solid({searchX,48,260,40},
       searchSel?0xFF2A3A4Au:0xFF1B2634u,20);
   drawTextQuads(batch,assets_.font(),15,
       lib_.query.empty()?"Buscar na biblioteca":lib_.query,
       searchX+22,74,0xFFB9C6D4u,fontTextureId_);
   bool sortSel=lib_.zone==LibraryZone::Top&&lib_.topIndex==4;
-  batch.solid({searchX+70,96,230,34},
+  batch.solid({searchX+30,96,230,34},
       sortSel?0xFF2A3A4Au:0xFF1B2634u,4);
   drawTextQuads(batch,assets_.font(),15,
       std::string("Ordenar: ")+librarySortLabel(lib_.sort),
-      searchX+86,119,0xFFD7E2EEu,fontTextureId_);
+      searchX+46,119,0xFFD7E2EEu,fontTextureId_);
   // Grade de capas (6 colunas com categorias, como na foto).
   int cat=std::max(0,std::min(lib_.category,(int)libCats_.size()-1));
   std::vector<int> vis=libraryVisible(libItems_,libCats_[cat].id,
@@ -254,12 +255,14 @@ void App::drawLibrary(QuadBatcher& batch){
     drawTextQuads(batch,assets_.font(),20,
         truncateText(assets_.font(),20,it->game.name,520),
         gridX,668,0xFFFFFFFFu,fontTextureId_);
+    float nameW=measureText(assets_.font(),20,
+        truncateText(assets_.font(),20,it->game.name,520));
     drawTextQuads(batch,assets_.font(),15,it->categoryLabel,
-        gridX+540,668,0xFF8FA3B8u,fontTextureId_);
+        gridX+nameW+18,668,0xFF8FA3B8u,fontTextureId_);
   }
   if(!retroStatus_.empty())
     drawTextQuads(batch,assets_.font(),15,
-        truncateText(assets_.font(),15,retroStatus_,700),
+        truncateText(assets_.font(),15,retroStatus_,560),
         gridX,646,0xFFFFFF00u,fontTextureId_);
   // Rodape de dicas (foto).
   hint(batch,assets_,fontTextureId_,th::kLibCatX,

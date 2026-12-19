@@ -26,7 +26,8 @@ struct IPlatform {
   virtual std::uint64_t nowMs()=0;
   virtual bool storageInfo(const std::string&,std::uint64_t&,
                            std::uint64_t&){ return false; }
-  virtual bool launchTitle(const std::string& path)=0; // xsdk_launch
+  virtual bool launchTitle(const std::string& path,
+      const std::string& launchData="")=0; // xsdk_launch + dados
   virtual int loadTexture(const std::string& path)=0;  // -1 = falhou
   // Sobe pixels ARGB (u32/pixel) ou atlas A8 (1 byte/pixel) p/ GPU.
   // Retorna textureId p/ DrawQuad, -1 = falhou. TODO(xsdk): textura

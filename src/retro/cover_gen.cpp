@@ -188,11 +188,7 @@ int metrone_cover_compose(const char* system,const char* display,
     int scale=26;
     drawText(px,W,H,initial,(W-textWidth(initial,scale))/2,
              BAND+bodyH/2-7*scale/2-40,scale,{255,255,255});
-    std::string label=name.size()>26?name.substr(0,25):name;
-    int ns=5;
-    while(ns>2&&textWidth(label,ns)>W-40) ns--;
-    drawText(px,W,H,label,(W-textWidth(label,ns))/2,
-             H-56-7*ns/2,ns,{240,240,240});
+    // Sem nome no corpo: a dash ja mostra o texto (2026-12-19).
   }
   // Faixa: preto quadriculado; Master System claro (TecToy BR).
   std::string sysLow=sys;
