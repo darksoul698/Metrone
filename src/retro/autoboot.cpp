@@ -151,6 +151,70 @@ std::string resolveRunnerPath(const Config& cfg,
 std::string autobootPath(const Config& cfg){
   return joinPath(cfg.retroCoresDir,"autoboot.ini");
 }
+
+namespace {
+struct DevMap { const char* alias; const char* root; };
+const DevMap kDevs[]={
+  {"Hdd1","\\Device\\Harddisk0\\Partition1"},
+  {"Usb0","\\Device\\Mass0"},{"Usb1","\\Device\\Mass1"},
+  {"Usb2","\\Device\\Mass2"}};
+int devIndex(const std::string& name){
+  static const char* names[][4]={
+    {"Hdd1","hdd","Harddisk0",nullptr},
+    {"Usb0","usb","usb0","Mass0"},
+    {"Usb1","usb1","Mass1",nullptr},
+    {"Usb2","usb2","Mass2",nullptr}};
+  for(int i=0;i<4;i++) for(int j=0;j<4&&names[i][j];j++)
+    if(lower(name)==lower(names[i][j])) return i;
+  return -1;
+}
+std::string stripSep(std::string s){
+  size_t a=s.find_first_not_of("/\\");
+  s=a==std::string::npos?"":s.substr(a);
+  for(char& c:s) if(c=='/') c='\\';  // kernel: so barra invertida
+  return s;
+}
+} // namespace
+std::string auroraAliasToDevicePath(const std::string& path){
+  size_t colon=path.find(':');
+  if(colon!=std::string::npos&&colon>0){
+    int i=devIndex(path.substr(0,colon));
+    if(i>=0) return std::string(kDevs[i].root)+"\\"+
+                    stripSep(path.substr(colon+1));
+    return path;
+  }
+  return path;  // ja device path ou relativo
+}
+std::string devicePathToAuroraAlias(const std::string& path){
+  for(const DevMap& d:kDevs){
+    std::string root=d.root;
+    if(lower(path).rfind(lower(root),0)==0)
+      return std::string(d.alias)+":\\"+stripSep(path.substr(root.size()));
+  }
+  return path;
+}
+std::vector<std::string> devicePathCandidates(const std::string& path){
+  std::string dev=auroraAliasToDevicePath(path);
+  // acha dispositivo e resto a partir da forma device
+  for(int i=0;i<4;i++){
+    std::string root=kDevs[i].root;
+    if(lower(dev).rfind(lower(root),0)==0){
+      std::string rest=stripSep(dev.substr(root.size()));
+      std::vector<std::string> out{dev};
+      for(int j=0;j<4;j++) if(j!=i)
+        out.push_back(std::string(kDevs[j].root)+"\\"+rest);
+      return out;
+    }
+  }
+  return {path};
+}
+std::string resolveDevicePath(const std::string& path,
+                              const FileExists& exists){
+  if(!exists) return path;
+  for(const std::string& c:devicePathCandidates(path))
+    if(exists(c)) return c;
+  return auroraAliasToDevicePath(path);
+}
 static void writeOptions(std::ostringstream& o,
                          const RetroGameOptions& x){
   o<<"shader="<<(int)x.shader<<"\nproporcao="<<(int)x.aspect
@@ -315,15 +379,25 @@ std::string raCfgLines(const std::string& user,
 }
 RetroLaunchPlan buildRetroLaunchPlan(const Config& cfg,
     const Game& game,const RetroGameOptions& options,
-    const ReturnMarker& marker){
+    const ReturnMarker& marker,const FileExists& exists){
   RetroLaunchPlan p;
   p.useAutoboot=cfg.retroAutoboot;
-  p.runnerPath=resolveRunnerPath(cfg,game.systemId);
-  p.autobootFile=autobootPath(cfg);
-  p.launchData=game.path;
+  // Runner/ROM podem estar em outro dispositivo que o configurado
+  // (Salvia no USB, config dizendo Hdd1:): resolve antes de gravar.
+  p.runnerPath=resolveDevicePath(
+      resolveRunnerPath(cfg,game.systemId),exists);
+  std::string romPath=resolveDevicePath(game.path,exists);
+  // autoboot.ini ao lado do runner ENCONTRADO, nao do configurado.
+  size_t slash=p.runnerPath.find_last_of("/\\");
+  p.autobootFile=slash==std::string::npos?autobootPath(cfg)
+      :p.runnerPath.substr(0,slash)+
+        (p.runnerPath[slash]=='/'?"/autoboot.ini":"\\autoboot.ini");
+  p.launchData=devicePathToAuroraAlias(romPath);
   p.returnMarkerText=serializeReturnMarker(marker);
   Autoboot a;
-  a.rom=game.path; a.systemId=game.systemId; a.runner=p.runnerPath;
+  a.rom=devicePathToAuroraAlias(romPath);
+  a.systemId=game.systemId;
+  a.runner=devicePathToAuroraAlias(p.runnerPath);
   a.returnPath=cfg.retroReturn;
   a.shortcutOptions=cfg.retroShortcutOptions;
   a.shortcutExit=cfg.retroShortcutExit;
@@ -332,7 +406,7 @@ RetroLaunchPlan buildRetroLaunchPlan(const Config& cfg,
   p.autobootText=serializeAutoboot(a);
   // .cfg do Salvia: shader/controle/RA espelhados antes do boot.
   // Credencial so entra se o dono configurou; nunca vai p/ log.
-  p.salviaCfgFile=cfg.retroSalviaCfg;
+  p.salviaCfgFile=resolveDevicePath(cfg.retroSalviaCfg,exists);
   p.salviaCfgText=salviaCfgLines(a.options,game.systemId)+
       raCfgLines(cfg.raUser,cfg.raToken,a.options.raEnabled);
   return p;

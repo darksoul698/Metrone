@@ -67,6 +67,20 @@ bool isRetroAuxFile(const std::string& fileName);
 std::string resolveRunnerPath(const Config& cfg,
                               const std::string& systemId);
 std::string autobootPath(const Config& cfg);  // <cores>/autoboot.ini
+// Fallback de dispositivo (bug real 2026-12-19: Salvia no disco
+// externo, rom.txt/config dizendo Hdd1:). Candidatos: dispositivo
+// original primeiro, depois Hdd1/Usb0/Usb1/Mass0/Mass1 com o mesmo
+// resto do caminho. resolveDevicePath devolve o primeiro que
+// exists() confirma; nenhum = caminho original (falha fechado
+// depois, com a lista de tentados no log de quem chama).
+// Traducao alias Aurora <-> device path do kernel. Hdd1:/Usb0: NAO
+// resolvem no xsdk (drives dele: hdd:, usb0:); fopen/launch usam
+// device path, launch data/autoboot vao em alias (formato Salvia).
+std::string auroraAliasToDevicePath(const std::string& path);
+std::string devicePathToAuroraAlias(const std::string& path);
+std::vector<std::string> devicePathCandidates(const std::string& path);
+std::string resolveDevicePath(const std::string& path,
+                              const FileExists& exists);
 
 struct Autoboot {
   int version=1;
@@ -112,7 +126,8 @@ struct RetroLaunchPlan {
 };
 RetroLaunchPlan buildRetroLaunchPlan(const Config& cfg,
     const Game& game,const RetroGameOptions& options,
-    const ReturnMarker& marker);
+    const ReturnMarker& marker,
+    const FileExists& exists=FileExists{});
 // Grava autoboot.ini + retorno.txt (+ .cfg mesclado) atras da
 // interface de arquivos. false = nao lancar (falha fechado).
 bool writeRetroLaunchPlan(IStateFiles& files,

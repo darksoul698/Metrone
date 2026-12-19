@@ -11,6 +11,24 @@ Nenhuma ROM, core ou thumbnail acompanha o Metrone: os arquivos são
 do dono. Tradução é patch (IPS/BPS/UPS/PPF) referenciado e casado
 por CRC — nunca ROM baixada ou distribuída.
 
+## Caminhos: alias Aurora x device path (bug real 2026-12-19)
+
+`Hdd1:\`/`Usb0:\` sao aliases do Aurora/DashLaunch e **nao
+resolvem** no xsdk/kernel (drives do xsdk: `hdd:`, `usb0:`...);
+passar `Hdd1:\...` ao `NtCreateFile` devolve `0xC000003A`.
+Stub, Metrone e Salvia Config traduzem antes de abrir/lancar:
+`Hdd1:\` -> `\Device\Harddisk0\Partition1\`,
+`Usb0:\` -> `\Device\Mass0\`, `Usb1:` -> `Mass1`,
+`Usb2:` -> `Mass2`, e tentam os outros dispositivos com o mesmo
+resto do caminho se o primeiro nao existir (Salvia no externo,
+config dizendo Hdd1, ou o contrario). `autoboot.ini` e gravado ao
+lado do runner encontrado; launch data e o conteudo do autoboot
+vao no formato alias (`Hdd1:\...`/`Usb1:\...`), que e o formato
+que o Salvia/Aurora esperam. No `stub.log`: linhas
+`runner resolvido: \Device\... (alias ...)` e idem `rom`; se
+nada abrir, lista todos os caminhos tentados.
+
+
 ## O contrato autoboot.ini
 
 Apertar **A** na capa retro no Metrone grava

@@ -90,7 +90,11 @@ bool App::launchRetro(const Game& g){
   ReturnMarker marker;
   marker.screen=nav_.screen==Screen::Library?"biblioteca":"home";
   marker.row=nav_.row; marker.focus=nav_.col; marker.systemId=g.systemId;
-  RetroLaunchPlan plan=buildRetroLaunchPlan(config_,g,optionsFor(g),marker);
+  RetroLaunchPlan plan=buildRetroLaunchPlan(config_,g,optionsFor(g),marker,
+      [](const std::string& p){
+        std::FILE* f=std::fopen(p.c_str(),"rb");
+        if(f) std::fclose(f);
+        return f!=nullptr; });
   if(!writeRetroLaunchPlan(files_,plan,store_.paths().returnMarker())){
     std::printf("metrone: autoboot falhou ao gravar (nao lancou)\n");
     return false;

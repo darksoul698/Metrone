@@ -230,6 +230,32 @@ int main(){
   CHECK(!plan2.useAutoboot);
   CHECK(writeRetroLaunchPlan(fake2,plan2,"game:/retorno.txt"));
   CHECK(fake2.data.count("Hdd1:/Apps/Salvia360/autoboot.ini")==0);
+
+  // Traducao alias Aurora <-> device path + fallback dispositivo
+  CHECK(auroraAliasToDevicePath("Hdd1:\\Apps\\Salvia360\\Snes9x.xex")==std::string("\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\Snes9x.xex"));
+  CHECK(auroraAliasToDevicePath("Usb0:\\roms\\a.md")==std::string("\\Device\\Mass0\\roms\\a.md"));
+  CHECK(auroraAliasToDevicePath("Usb1:/roms/a.md")==std::string("\\Device\\Mass1\\roms\\a.md"));
+  CHECK(auroraAliasToDevicePath("Usb2:\\x")==std::string("\\Device\\Mass2\\x"));
+  CHECK(auroraAliasToDevicePath("hdd:\\x")==std::string("\\Device\\Harddisk0\\Partition1\\x"));
+  CHECK(devicePathToAuroraAlias("\\Device\\Mass1\\roms\\a.md")==std::string("Usb1:\\roms\\a.md"));
+  auto cands=devicePathCandidates("Hdd1:\\Apps\\Salvia360\\Genesis-Plus-GX.xex");
+  CHECK(cands.size()==4);
+  CHECK(cands[0]==std::string("\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\Genesis-Plus-GX.xex"));
+  CHECK(cands[2]==std::string("\\Device\\Mass1\\Apps\\Salvia360\\Genesis-Plus-GX.xex"));
+  // Salvia no externo: resolve p/ Mass1, launch data volta em alias
+  std::set<std::string> ext={
+    "\\Device\\Mass1\\Apps\\Salvia360\\Genesis-Plus-GX.xex",
+    "\\Device\\Mass1\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD"};
+  auto extExists=[&](const std::string& p){ return ext.count(p)>0; };
+  CHECK(resolveDevicePath("Hdd1:\\Apps\\Salvia360\\Genesis-Plus-GX.xex",extExists)==std::string("\\Device\\Mass1\\Apps\\Salvia360\\Genesis-Plus-GX.xex"));
+  Game vect; vect.name="Vectorman"; vect.systemId="genesis";
+  vect.platform=Platform::Retro;
+  vect.path="Hdd1:\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD";
+  RetroLaunchPlan vp=buildRetroLaunchPlan(lc,vect,gen,ReturnMarker{},extExists);
+  CHECK(vp.runnerPath==std::string("\\Device\\Mass1\\Apps\\Salvia360\\Genesis-Plus-GX.xex"));
+  CHECK(vp.autobootFile==std::string("\\Device\\Mass1\\Apps\\Salvia360\\autoboot.ini"));
+  CHECK(vp.launchData==std::string("Usb1:\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD"));
+  CHECK(vp.autobootText.find("rom=Usb1:")!=std::string::npos);
   // Modal Y: campos por sistema + ajuste ciclando
   auto fieldsGen=retroModalFields("genesis",gen,badges);
   bool hasCols=false,hasOver=false;

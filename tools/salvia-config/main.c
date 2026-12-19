@@ -37,6 +37,36 @@ static char cfg_retorno[256] = "game:\\default.xex";
 static char cfg_stub[256] = "game:\\rom-stub.xex";
 static char cfg_modo[24] = "autoboot";
 
+
+// Traducao alias Aurora -> device path: Hdd1:/Usb0: nao resolvem
+// no xsdk/kernel (0xC000003A). IO local usa device path; o rom.txt
+// gerado mantem alias (formato que stub/Salvia entendem).
+static void to_device(const char* in,char* out,size_t cap){
+  static const struct { const char* a; const char* r; } devs[]={
+    {"Hdd1","\\Device\\Harddisk0\\Partition1"},
+    {"Usb0","\\Device\\Mass0"},{"Usb1","\\Device\\Mass1"},
+    {"Usb2","\\Device\\Mass2"},{0,0}};
+  const char* colon=strchr(in,':');
+  if(colon){
+    char nm[32]; size_t n=(size_t)(colon-in);
+    if(n<sizeof nm){ memcpy(nm,in,n); nm[n]=0;
+      for(int i=0;devs[i].a;i++){
+        const char* a=devs[i].a; const char* b=nm; int eq=1;
+        while(*a&&*b){ char ca=*a,cb=*b;
+          if(ca>='A'&&ca<='Z')ca+=32; if(cb>='A'&&cb<='Z')cb+=32;
+          if(ca!=cb){eq=0;break;} a++; b++; }
+        if(eq&&!*a&&!*b){ const char* rest=colon+1;
+          while(*rest=='\\'||*rest=='/') rest++;
+          snprintf(out,cap,"%s\\%s",devs[i].r,rest); return; }
+      }
+    }
+  }
+  snprintf(out,cap,"%s",in);
+}
+static FILE* fopen_dev(const char* path,const char* mode){
+  char dev[768]; to_device(path,dev,sizeof dev);
+  return fopen(dev,mode);
+}
 static void trim(char* s){
   size_t n=strlen(s);
   while(n&&(s[n-1]=='\n'||s[n-1]=='\r'||s[n-1]==' ')) s[--n]=0;
@@ -188,13 +218,14 @@ static uint32_t title_id_for(const struct Game* g){
   return tid;
 }
 static void mkdirs(const char* path){
-  char buf[512]; snprintf(buf,sizeof buf,"%s",path);
+  char buf[512]; to_device(path,buf,sizeof buf);
   for(char* p=buf+1;*p;p++)
     if(*p=='\\'||*p=='/'){ *p=0; mkdir(buf,0777); *p='\\'; }
   mkdir(buf,0777);
 }
 static int exists(const char* path){
-  FILE* f=fopen(path,"rb"); if(f){ fclose(f); return 1; } return 0;
+  FILE* f=fopen_dev(path,"rb"); if(f){ fclose(f); return 1; }
+  return 0;
 }
 // Nomes exatos na pasta Salvia360 do dono (foto 2026-12-19).
 static const char* runner_for(const char* sistema){
@@ -234,12 +265,12 @@ static int generate_one(const struct Game* g,const uint8_t* stub,
     if(!copy) return -1;
     memcpy(copy,stub,stub_size);
     if(patch_title_id(copy,stub_size,tid)){ free(copy); return -1; }
-    FILE* f=fopen(xex_path,"wb");
+    FILE* f=fopen_dev(xex_path,"wb");
     if(!f){ free(copy); return -1; }
     fwrite(copy,1,stub_size,f); fclose(f); free(copy); made=1;
   }
   if(!exists(txt_path)){  // nao sobrescreve edicao do dono
-    FILE* f=fopen(txt_path,"w");
+    FILE* f=fopen_dev(txt_path,"w");
     if(!f) return -1;
     fprintf(f,"# Gerado no console pelo Salvia Config (Metrone).\n");
     fprintf(f,"nome=%s\nsistema=%s\n",g->nome,g->sistema);
@@ -257,7 +288,7 @@ static int generate_one(const struct Game* g,const uint8_t* stub,
   return made;
 }
 static void generate(void){
-  FILE* f=fopen(cfg_stub,"rb");
+  FILE* f=fopen_dev(cfg_stub,"rb");
   if(!f){ snprintf(status,sizeof status,
     "Sem stub template em %s (copie rom-stub.xex ao lado)",cfg_stub);
     return; }
