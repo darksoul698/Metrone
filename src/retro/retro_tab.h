@@ -55,6 +55,14 @@ void applySalviaConfigs(std::vector<RetroTabSystem>& tab,
 // Caminhos candidatos da arte de um jogo na pasta assets do emu.
 std::string salviaBoxArtPath(const std::string& assetsDir,
                              const std::string& romFileName);
+// Miniatura do cartucho/midia: candidatos na ordem cart/,
+// cartridge/, box3d/, support/, media/ e box2d/ (no Salvia o
+// box2d ja e a imagem da caixa/cartucho, README dele). Arte
+// por tipo mora em assets/<emu>/: title.png=logo do console,
+// box2d/<rom>.png=capa/cartucho, snap/<rom>.png=screenshot,
+// snaptit/<rom>.png=tela de titulo, synopsis/<rom>.txt.
+std::vector<std::string> salviaCartArtPaths(
+    const std::string& assetsDir,const std::string& romFileName);
 std::string salviaSnapPath(const std::string& assetsDir,
                            const std::string& romFileName);
 // biblioteca.txt v2: sistema|display|nome|rom|crc32|capa|traducoes
@@ -78,4 +86,13 @@ struct RetroGenerateResult {
 RetroGenerateResult generateRetroShortcut(
     IStateFiles& files,const Config& cfg,const Game& game,
     const std::string& display);
+// Geracao completa no console (X da aba): stub + rom.txt +
+// capa.png 424x600 com faixa/logo + <TitleID>.bin S3DV ao lado,
+// tudo no app, sem PC. Logo de sys.titlePath (assets do Salvia
+// dele); arte box2d -> cartucho -> snap; sem arte/logo, fallback
+// procedural/texto e aviso na mensagem. Capa sempre regerada;
+// stub/rom.txt idempotentes (nao sobrescreve edicao do dono).
+RetroGenerateResult generateRetroShortcut(
+    IStateFiles& files,const Config& cfg,const Game& game,
+    const RetroTabSystem& sys);
 } // namespace metrone

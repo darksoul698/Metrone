@@ -34,6 +34,9 @@ class App {
   void saveRetroCache();
   bool launchRetro(const Game& g);
   void drawRetroModal(QuadBatcher& batch);
+  // PNG dos assets do Salvia (logo/capa/cartucho) decodificado
+  // no app e cacheado por caminho; -1 = sem arte (fallback).
+  int pngTexture(const std::string& alias,int& w,int& h);
   float splashAlpha() const;
   IPlatform& platform_;
   Config config_;
@@ -48,6 +51,8 @@ class App {
   int fontTextureId_=-1;
   int frames_=0;  // splash proprio: primeiros ~72 frames (1,2 s)
   std::map<std::string,int> bannerTextureIds_;
+  std::map<std::string,std::pair<int,std::pair<int,int>>>
+      pngTextureIds_;
   RetroOptionsCache retroCache_;   // retro.cache (Modal Y)
   std::vector<RetroTabSystem> retroTab_;  // biblioteca.txt (aba)
   std::string retroStatus_;        // aviso da aba (X gerou/falhou)

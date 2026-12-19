@@ -5,6 +5,7 @@
 #include <map>
 #include <sstream>
 #include "retro/autoboot.h"
+#include "retro/cover_gen.h"
 namespace metrone {
 static std::string trim2(const std::string& s){
   size_t a=0,b=s.size();
@@ -129,6 +130,16 @@ std::string salviaSnapPath(const std::string& assetsDir,
   return joinWin(joinWin(assetsDir,"snap"),
                  fileStem(romFileName)+".png");
 }
+std::vector<std::string> salviaCartArtPaths(
+    const std::string& assetsDir,const std::string& romFileName){
+  std::vector<std::string> out;
+  if(assetsDir.empty()) return out;
+  std::string stem=fileStem(romFileName)+".png";
+  for(const char* dir:{"cart","cartridge","box3d","support",
+                       "media","box2d"})
+    out.push_back(joinWin(joinWin(assetsDir,dir),stem));
+  return out;
+}
 void applySalviaConfigs(std::vector<RetroTabSystem>& tab,
                         const Config& cfg,
                         const std::vector<SalviaEmuConfig>& emus,
@@ -174,6 +185,9 @@ void applySalviaConfigs(std::vector<RetroTabSystem>& tab,
         std::string snap=salviaSnapPath(sys.assetsDir,romFile);
         if(has(snap)){ g.backgroundPath=snap;
                        g.hasBackground=true; }
+        for(const std::string& cart:
+              salviaCartArtPaths(sys.assetsDir,romFile))
+          if(has(cart)){ g.cartPath=cart; g.hasCart=true; break; }
       }
       // Dados do dono: save/state/cheat/.opt ja existentes.
       std::string data=joinWin(cfg.retroCoresDir,"data");
@@ -268,9 +282,19 @@ bool patchXexTitleId(std::vector<std::uint8_t>& xex,
   std::copy(digest,digest+20,&xex[security+0x164]);
   return true;
 }
+static bool readArtPng(IStateFiles& files,const std::string& alias,
+                       RgbaImage& out){
+  if(alias.empty()) return false;
+  std::string bytes;
+  for(const std::string& cand:devicePathCandidates(alias))
+    if(files.readText(cand,bytes)&&decodePng(bytes,out))
+      return true;
+  return false;
+}
 RetroGenerateResult generateRetroShortcut(
     IStateFiles& files,const Config& cfg,const Game& game,
-    const std::string& display){
+    const RetroTabSystem& sys){
+  const std::string& display=sys.display;
   RetroGenerateResult r;
   r.dir=cfg.retroOutputDir+"\\"+display+"\\"+game.name;
   std::string devDir=auroraAliasToDevicePath(r.dir);
@@ -278,9 +302,7 @@ RetroGenerateResult generateRetroShortcut(
   std::string txtPath=devDir+"\\rom.txt";
   bool xexExists=files.exists(xexPath);
   bool txtExists=files.exists(txtPath);
-  if(xexExists&&txtExists){
-    r.ok=true; r.message="ja existia: "+r.dir; return r;
-  }
+  bool existed=xexExists&&txtExists;
   std::string stub;
   if(!xexExists&&!files.readText(cfg.retroStubTemplate,stub)){
     r.message="sem stub template em "+cfg.retroStubTemplate+
@@ -324,7 +346,42 @@ RetroGenerateResult generateRetroShortcut(
     }
     r.created=true;
   }
-  r.ok=true; r.message="executavel gerado: "+r.dir;
+  // Capa completa no app: logo do Salvia dele + arte
+  // box2d/cartucho/snap, faixa quadriculada, capa.png + S3DV.
+  RgbaImage logo,art;
+  bool hasLogo=readArtPng(files,sys.titlePath,logo);
+  if(!hasLogo&&!sys.assetsDir.empty())
+    hasLogo=readArtPng(files,joinWin(sys.assetsDir,"title.png"),
+                       logo);
+  if(!hasLogo)
+    hasLogo=readArtPng(files,cfg.retroCoresDir+"\\assets\\"+
+                       game.systemId+"\\title.png",logo);
+  const char* artKind="procedural";
+  if(readArtPng(files,game.coverPath,art)) artKind="box2d";
+  else if(readArtPng(files,game.cartPath,art)) artKind="cartucho";
+  else if(readArtPng(files,game.backgroundPath,art))
+    artKind="snap";
+  RgbaImage cover=composeRetroCover(game.systemId,display,
+                                    game.name,logo,art);
+  char tidHex[16];
+  std::snprintf(tidHex,sizeof tidHex,"%08X",
+                retroTitleId(game.systemId,game.name));
+  bool coverOk=cover.valid()&&
+    files.writeText(devDir+"\\capa.png",encodePng(cover))&&
+    files.writeText(devDir+"\\"+tidHex+".bin",packS3dv(cover));
+  r.ok=true;
+  r.message=std::string(existed?"ja existia, capa regerada: "
+                                :"executavel+capa gerados: ")+
+            r.dir+" (logo "+(hasLogo?"do Salvia":"texto")+
+            ", arte "+artKind+
+            (coverOk?")":", CAPA FALHOU)");
+  if(!coverOk) r.ok=false;
   return r;
+}
+RetroGenerateResult generateRetroShortcut(
+    IStateFiles& files,const Config& cfg,const Game& game,
+    const std::string& display){
+  RetroTabSystem sys; sys.id=game.systemId; sys.display=display;
+  return generateRetroShortcut(files,cfg,game,sys);
 }
 } // namespace metrone

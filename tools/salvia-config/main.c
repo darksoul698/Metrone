@@ -22,6 +22,7 @@
 #include "xsdk/present.h"
 #include "xsdk/text.h"
 #include "xsdk/xam.h"
+#include "retro/cover_gen.h"
 
 #define MAX_GAMES 512
 struct Game { char sistema[24], display[48], nome[96], rom[160];
@@ -252,6 +253,65 @@ static int shader_for(const char* sistema){
      !strcmp(sistema,"n64")) return 2;
   return 1;
 }
+static uint8_t* read_file(const char* path,size_t* out_len){
+  FILE* f=fopen_dev(path,"rb"); if(!f) return 0;
+  fseek(f,0,SEEK_END); long n=ftell(f); fseek(f,0,SEEK_SET);
+  if(n<=0){ fclose(f); return 0; }
+  uint8_t* buf=malloc((size_t)n);
+  if(!buf||fread(buf,1,(size_t)n,f)!=(size_t)n){
+    fclose(f); free(buf); return 0; }
+  fclose(f); *out_len=(size_t)n; return buf;
+}
+static int write_file(const char* path,const uint8_t* data,
+                      size_t len){
+  FILE* f=fopen_dev(path,"wb"); if(!f) return 0;
+  int ok=fwrite(data,1,len,f)==len; fclose(f); return ok;
+}
+// Capa completa no console: logo title.png + arte box2d ->
+// cartucho (cart/cartridge/box3d/support/media) -> snap dos
+// assets do Salvia dele; sem arte/logo, procedural/texto.
+// Grava capa.png 424x600 + <TitleID>.bin S3DV ao lado do stub.
+static int generate_cover(const struct Game* g,const char* dir,
+                          uint32_t tid){
+  char stem[160]; snprintf(stem,sizeof stem,"%s",g->rom);
+  char* dot=strrchr(stem,'.'); if(dot) *dot=0;
+  char path[768];
+  uint8_t *logo=0,*art=0; int lw=0,lh=0,aw=0,ah=0;
+  size_t len=0; uint8_t* bytes;
+  snprintf(path,sizeof path,"%s\\assets\\%s\\title.png",
+           cfg_cores,g->sistema);
+  bytes=read_file(path,&len);
+  if(bytes){ metrone_png_decode(bytes,len,&lw,&lh,&logo);
+             free(bytes); }
+  static const char* art_dirs[]={"box2d","cart","cartridge",
+    "box3d","support","media","snaptit","snap",0};
+  for(int i=0;art_dirs[i]&&!art;i++){
+    snprintf(path,sizeof path,"%s\\assets\\%s\\%s\\%s.png",
+             cfg_cores,g->sistema,art_dirs[i],stem);
+    bytes=read_file(path,&len);
+    if(bytes){ metrone_png_decode(bytes,len,&aw,&ah,&art);
+               free(bytes); }
+  }
+  uint8_t* cover=0;
+  int ok=metrone_cover_compose(g->sistema,g->display,g->nome,
+                               logo,lw,lh,art,aw,ah,&cover);
+  metrone_cover_free(logo); metrone_cover_free(art);
+  if(!ok) return 0;
+  uint8_t* png=0; size_t png_len=0;
+  ok=metrone_png_encode(cover,METRONE_COVER_W,METRONE_COVER_H,
+                        &png,&png_len);
+  if(ok){ snprintf(path,sizeof path,"%s\\capa.png",dir);
+          ok=write_file(path,png,png_len); }
+  metrone_cover_free(png);
+  uint8_t* bin=0; size_t bin_len=0;
+  if(ok&&metrone_s3dv_pack(cover,METRONE_COVER_W,
+                           METRONE_COVER_H,&bin,&bin_len)){
+    snprintf(path,sizeof path,"%s\\%08X.bin",dir,tid);
+    ok=write_file(path,bin,bin_len);
+  } else ok=0;
+  metrone_cover_free(bin); metrone_cover_free(cover);
+  return ok;
+}
 // Gera um jogo. Retorna 1 gerado, 0 ja existia, -1 erro.
 static int generate_one(const struct Game* g,const uint8_t* stub,
                         size_t stub_size){
@@ -287,6 +347,7 @@ static int generate_one(const struct Game* g,const uint8_t* stub,
     fprintf(f,"atalho_opcoes=select+y\natalho_sair=back+start\n");
     fclose(f); made=1;
   }
+  if(!generate_cover(g,dir,tid)) return -1;  // capa sempre regerada
   return made;
 }
 static void generate(void){
@@ -311,7 +372,7 @@ static void generate(void){
   }
   free(stub);
   snprintf(status,sizeof status,
-    "Executaveis: %d gerado(s), %d ja existia(m), %d erro(s) em %s",
+    "Executaveis+capas: %d gerado(s), %d ja existia(m), %d erro(s) em %s",
     made,existed,errors,cfg_retro);
 }
 int main(void){
@@ -339,7 +400,7 @@ int main(void){
     if(xsdk_present_begin(&addr,5000)) break;
     xsdk_text_draw(69,40,3,0xFFFFFFFFu,"SALVIA CONFIG");
     xsdk_text_draw(69,110,1,0xFF9FB7C9u,
-      "A detalhe  Y aprovar  X gerar executaveis  Back sair");
+      "A detalhe  Y aprovar  X gerar executaveis+capas  Back sair");
     if(status[0]) xsdk_text_draw(69,660,1,0xFFFFC46Bu,status);
     if(!count)
       xsdk_text_draw(69,200,2,0xFFFFC46Bu,
@@ -353,7 +414,7 @@ int main(void){
                games[focus].crc);
       xsdk_text_draw(69,260,1,0xFF9FB7C9u,row);
       xsdk_text_draw(69,320,1,0xFF9FB7C9u,
-        "X gera Retro/<Sistema>/<Nome>/default.xex + rom.txt");
+        "X gera default.xex + rom.txt + capa.png (logo/cartucho do Salvia)");
     } else {
       int start=focus>14?focus-14:0;
       for(int i=start;i<count && i<start+15;i++){

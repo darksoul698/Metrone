@@ -33,6 +33,7 @@ set(PORTABLE_SOURCES
   src/retro/systems.cpp
   src/retro/retro.cpp
   src/retro/autoboot.cpp src/retro/retro_tab.cpp
+  src/retro/png_min.cpp src/retro/cover_gen.cpp
   src/paths/state.cpp
   src/app/app.cpp)
 add_library(metrone_core STATIC ${PORTABLE_SOURCES})

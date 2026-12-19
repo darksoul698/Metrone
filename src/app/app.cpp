@@ -7,6 +7,7 @@
 #include "ui/shelf.h"
 #include "ui/cover.h"
 #include "system/settings_menu.h"
+#include "retro/cover_gen.h"
 namespace metrone {
 namespace th=theme;
 bool App::init(){
@@ -249,7 +250,7 @@ int App::run(){
       const Game* g=focusedGame();
       if(g&&nav_.retroRow<(int)retroTab_.size()){
         RetroGenerateResult gen=generateRetroShortcut(
-            files_,config_,*g,retroTab_[nav_.retroRow].display);
+            files_,config_,*g,retroTab_[nav_.retroRow]);
         retroStatus_=gen.message;
         std::printf("metrone: %s\n",gen.message.c_str());
       }
@@ -325,6 +326,31 @@ void App::drawSplash(QuadBatcher& batch){
                     |((std::uint32_t)(a*255.0f)<<24);
   batch.solid({(th::kCanvasW-bw)*0.5f,404,bw,4},acc,2);
 }
+int App::pngTexture(const std::string& alias,int& w,int& h){
+  w=h=0;
+  if(alias.empty()) return -1;
+  auto it=pngTextureIds_.find(alias);
+  if(it!=pngTextureIds_.end()){
+    w=it->second.second.first; h=it->second.second.second;
+    return it->second.first;
+  }
+  int id=-1; RgbaImage img; std::string bytes;
+  for(const std::string& cand:devicePathCandidates(alias))
+    if(files_.readText(cand,bytes)&&decodePng(bytes,img)) break;
+  if(img.valid()){
+    std::vector<std::uint32_t> argb((size_t)img.w*img.h);
+    for(size_t i=0;i<argb.size();i++){
+      const std::uint8_t* q=&img.px[i*4];
+      argb[i]=((std::uint32_t)q[3]<<24)|((std::uint32_t)q[0]<<16)|
+              ((std::uint32_t)q[1]<<8)|q[2];
+    }
+    id=platform_.uploadTexture(img.w,img.h,false,
+                               (const std::uint8_t*)argb.data());
+    if(id>=0){ w=img.w; h=img.h; }
+  }
+  pngTextureIds_[alias]={id,{w,h}};
+  return id;
+}
 // Tile da estante: capa procedural (cor do hash + inicial grande)
 // ate o M3, faixa lateral, nome DENTRO com scrim e truncado na
 // largura util (nunca vaza p/ o vizinho), foco com borda branca.
@@ -340,6 +366,23 @@ void App::drawTile(QuadBatcher& batch,const Rect& r,const Game& game,
               0x5A000000u,th::kCornerRadius);
   batch.gradient(r,coverColorLight(game),coverColor(game));
   float bannerW=0;
+  if(game.platform==Platform::Retro){
+    int cw=0,ch=0;
+    int tex=pngTexture(game.coverPath,cw,ch);
+    if(tex<0) tex=pngTexture(game.cartPath,cw,ch);
+    if(tex>=0){
+      batch.image(r,tex,{0,0,1,1},1.0f,th::kCornerRadius);
+      batch.solid({r.x,r.bottom()-th::kTileScrimH,r.w,
+                   th::kTileScrimH},0xB3000000u,th::kCornerRadius);
+      int nominal=focused?17:15;
+      std::string name=truncateText(assets_.font(),nominal,
+          game.name,r.w-2*th::kTileNamePad);
+      drawTextQuads(batch,assets_.font(),nominal,name,
+                    r.x+th::kTileNamePad,r.bottom()-9,
+                    0xFFFFFFFFu,fontTextureId_);
+      return;
+    }
+  }
   if(config_.showBanner){
     bannerW=r.h*th::kBannerRatio;
     int tex=bannerTexture(platform_,assets_,config_,game.platform,
@@ -412,7 +455,7 @@ void App::drawRetroTab(QuadBatcher& batch){
   drawTextQuads(batch,assets_.font(),44,"Retro",th::kMarginX,84,
                 0xFFFFFFFFu,fontTextureId_);
   drawTextQuads(batch,assets_.font(),17,
-      "A jogar   Y opcoes   X gerar executavel   B voltar",
+      "A jogar   Y opcoes   X gerar executavel+capa   B voltar",
       th::kMarginX,116,0xFFB9C6D4u,fontTextureId_);
   if(retroTab_.empty()){
     // Tela vazia honesta, nunca preta: falta a biblioteca.
@@ -440,12 +483,24 @@ void App::drawRetroTab(QuadBatcher& batch){
           row==nav_.retroRow?nav_.retroCol:-1,
           row==nav_.retroRow?nav_.focusAnims
                             :std::vector<float>(),row==0);
-      drawTextQuads(batch,assets_.font(),22,sys.display,
-                    th::kMarginX,rowTitleBaseline(baseY,tileH),
-                    0xFFFFFFFFu,fontTextureId_);
+      float titleW=(float)sys.display.size()*11.0f;
+      int lw=0,lh=0;
+      int logoTex=sys.hasTitle?pngTexture(sys.titlePath,lw,lh):-1;
+      if(logoTex>=0&&lw>0&&lh>0){
+        float logoH=34.0f, logoW=logoH*lw/lh;
+        if(logoW>340){ logoW=340; logoH=logoW*lh/lw; }
+        batch.image({th::kMarginX,
+                     rowTitleBaseline(baseY,tileH)-logoH+6,
+                     logoW,logoH},logoTex,{0,0,1,1});
+        titleW=logoW;
+      } else {
+        drawTextQuads(batch,assets_.font(),22,sys.display,
+                      th::kMarginX,rowTitleBaseline(baseY,tileH),
+                      0xFFFFFFFFu,fontTextureId_);
+      }
       if(!sys.formatLine.empty())
         drawTextQuads(batch,assets_.font(),15,sys.formatLine,
-            th::kMarginX+18+(float)sys.display.size()*11.0f,
+            th::kMarginX+18+titleW,
             rowTitleBaseline(baseY,tileH),0xFF8FA3B8u,
             fontTextureId_);
       for(int pass=0;pass<2;pass++)
@@ -482,10 +537,19 @@ void App::drawRetroModal(QuadBatcher& batch){
     if(g->hasState) seals+=" [state - continuar]";
     if(g->hasCheat) seals+=" [cheats]";
     if(g->hasOpt) seals+=" [opcoes do core]";
+    if(g->hasCart) seals+=" [cartucho]";
     drawTextQuads(batch,assets_.font(),15,
         truncateText(assets_.font(),15,line+seals,w-56),
         x+28,y+60,0xFF8FA3B8u,fontTextureId_);
   }
+  { int cw=0,ch=0;
+    int cartTex=pngTexture(g->cartPath,cw,ch);
+    if(cartTex>=0&&cw>0&&ch>0){
+      float cartW=170.0f, cartH=cartW*ch/cw;
+      if(cartH>220){ cartH=220; cartW=cartH*cw/ch; }
+      batch.image({x+w-cartW-24,y+76,cartW,cartH},cartTex,
+                  {0,0,1,1});
+    } }
   for(size_t i=0;i<fields.size();i++){
     float fy=y+92+36*(float)i;
     bool sel=(int)i==retroModalField_;

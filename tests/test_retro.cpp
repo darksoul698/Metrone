@@ -8,6 +8,7 @@
 #include "retro/autoboot.h"
 #include "paths/state.h"
 #include "retro/retro_tab.h"
+#include "retro/cover_gen.h"
 #include "ui/screens.h"
 using namespace metrone;
 static int failures=0;
@@ -402,6 +403,52 @@ int main(){
         std::string::npos);
   CHECK(vectTab.hasSave&&vectTab.hasState&&vectTab.hasCheat&&vectTab.hasOpt);
   CHECK(!tab[0].games[0].hasSave);  // Sonic sem save: sem selo
+  // Cartucho: box2d do Salvia e caixa/cartucho; candidatos cart/
+  CHECK(vectTab.hasCart&&vectTab.cartPath.find("box2d")!=
+        std::string::npos);
+  auto cartPaths=salviaCartArtPaths("Hdd1:\\assets\\genesis",
+                                    "Vectorman.SMD");
+  CHECK(cartPaths.size()==6&&
+        cartPaths[0].find("cart\\Vectorman.png")!=
+          std::string::npos);
+  // PNG proprio: encode -> decode ida-e-volta, lixo recusado
+  RgbaImage synth; synth.w=17; synth.h=9;
+  synth.px.resize(17*9*4);
+  for(size_t i=0;i<synth.px.size();i++)
+    synth.px[i]=(std::uint8_t)(i*37%256);
+  RgbaImage synthBack;
+  CHECK(decodePng(encodePng(synth),synthBack));
+  CHECK(synthBack.w==17&&synthBack.h==9&&
+        synthBack.px==synth.px);
+  CHECK(!decodePng(std::string("nao e png"),synthBack));
+  // Compositor: faixa preta Mega Drive, clara Master System,
+  // logo assentado, arte no corpo, S3DV 127208 B
+  RgbaImage logo; logo.w=40; logo.h=10;
+  logo.px.assign(40*10*4,255);
+  RgbaImage art; art.w=10; art.h=10;
+  art.px.assign(10*10*4,0);
+  for(size_t i=0;i<art.px.size();i+=4){
+    art.px[i]=200; art.px[i+1]=30; art.px[i+2]=30;
+    art.px[i+3]=255; }
+  RgbaImage cover=composeRetroCover("genesis","Mega Drive",
+                                    "Vectorman",logo,art);
+  CHECK(cover.w==424&&cover.h==600);
+  size_t bodyPx=((size_t)300*424+212)*4;
+  CHECK(cover.px[bodyPx]==200&&cover.px[bodyPx+1]==30);
+  std::string s3dv=packS3dv(cover);
+  CHECK(s3dv.size()==127208&&s3dv.compare(0,4,"S3DV")==0);
+  RgbaImage coverSms=composeRetroCover("sms","Master System",
+                                       "Alex Kidd",RgbaImage(),
+                                       RgbaImage());
+  CHECK(coverSms.px[(7*424+7)*4]>200);  // faixa clara TecToy
+  // X gera capa junto: capa.png + <TitleID>.bin ao lado do stub
+  CHECK(genFake.exists(devDir+"\\capa.png"));
+  char tidHex[16];
+  std::snprintf(tidHex,sizeof tidHex,"%08X",
+                retroTitleId("genesis","Vectorman"));
+  CHECK(genFake.exists(devDir+"\\"+tidHex+".bin"));
+  CHECK(genFake.f[devDir+"\\capa.png"].compare(1,3,"PNG")==0);
+  CHECK(genRes.message.find("capa")!=std::string::npos);
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("testes retro OK\n");
   return 0;

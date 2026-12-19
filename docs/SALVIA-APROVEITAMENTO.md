@@ -84,12 +84,12 @@ incluído), `assets\extra\system_bios.xml`.
 Implementado agora: detecção de `title.png`, `background.jpg`,
 `images.bin`, `box2d/<rom>.png` → capa do jogo e
 `snap/<rom>.png` → fundo, com caminho guardado e fallback
-procedural. **Limite honesto:** o Metrone ainda não decodifica
-PNG/JPG (assets próprios são `.bin` MTBX) nem o pacote
-`images.bin` — a arte é localizada e referenciada, desenhar é
-o próximo passo (decoder PNG próprio ou conversão no PC pelo
-enriquecedor). Ícones/fonte/música dele: idem, referenciados,
-não desenhados/tocados ainda.
+procedural. Atualização 2026-12-19: decoder PNG próprio mínimo entrou
+(`src/retro/png_min.cpp`) — logo no cabeçalho da fileira, capa
+box2d/cartucho no tile, miniatura do cartucho no Modal Y e
+geração de capa completa no app (X). JPG (`background.jpg`) e o
+pacote `images.bin` seguem só localizados. Ícones/fonte/música
+dele: idem, referenciados, não desenhados/tocados ainda.
 
 ## 3. Dados do dono (somente leitura)
 
@@ -126,8 +126,8 @@ Modal Y, junto dos selos. É dado de hardware, não código dele.
 
 ## O que fica para depois
 
-1. Decodificar PNG/JPG e `images.bin` para desenhar
-   title/background/box2d/snap de verdade;
+1. Decodificar JPG e `images.bin` (PNG já desenha:
+   title/box2d/cartucho/snap);
 2. música por sistema (`music_file=`) na aba;
 3. "continuar" a partir do `.state` (lançar já no slot);
 4. sinopse (`synopsis/`) na tela de detalhes;

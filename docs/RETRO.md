@@ -258,8 +258,42 @@ preta quadriculada (Master System claro TecToy), sem deformar,
 transparência/fundo branco tratados. Somente leitura: logo nunca
 é copiado para o repo; sem logo, fallback é o nome em texto. Na
 aba Retro o cabeçalho da fileira usa o mesmo `title.png`
-localizado (`titlePath`), mas desenhar depende do decoder PNG
-ainda pendente — até lá, nome em texto.
+localizado (`titlePath`).
+
+### Geração completa dentro do app (sem PC, 2026-12-19)
+
+O X da aba Retro (e o X do Salvia Config, em lote nos aprovados)
+gera tudo no console num passo: stub `default.xex` + `rom.txt` +
+`capa.png` 424×600 com faixa/logo + `<TitleID>.bin` S3DV ao lado.
+Decoder PNG próprio mínimo (`src/retro/png_min.cpp`: inflate
+próprio, tipos 0/2/3/4/6, 1/2/4/8/16 bits, Adam7 — sem biblioteca
+externa) e compositor em `src/retro/cover_gen.cpp`, espelhando o
+`tools/capa_faixa.py` do PC. Logo lido de
+`Hdd:\Apps\Salvia360\assets\<sistema>\title.png` (via
+`config/<emu>.cfg` quando houver); arte na ordem
+box2d → cartucho → snap; sem logo/arte, fallback texto/procedural
+com aviso na tela. Capa sempre regerada no X; stub/rom.txt
+idempotentes. Download de capa libretro no console fica para a
+fase de rede (BearSSL/OTA) — registrado, não bloqueia: a arte que
+o scraper do Salvia já baixou cobre o caso do dono.
+
+Onde mora cada arte nos assets dele (`assets/<emu>/`, somente
+leitura, nada copiado para o repo):
+
+| Arte | Caminho | Uso no Metrone |
+|---|---|---|
+| Logo do console | `title.png` | cabeçalho da fileira + faixa da capa |
+| Capa/caixa-cartucho | `box2d/<rom>.png` | tile da aba + arte da capa |
+| Miniatura do cartucho/mídia | `cart/`, `cartridge/`, `box3d/`, `support/` ou `media/<rom>.png` (candidatos; o box2d dele já é "imagem da caixa/cartucho") | Modal Y (mídia do jogo) + arte alternativa da capa sem boxart |
+| Screenshot | `snap/<rom>.png` | fundo + última alternativa de arte |
+| Tela de título | `snaptit/<rom>.png` | alternativa de arte (Salvia Config) |
+| Sinopse | `synopsis/<rom>.txt` | detalhes (futuro) |
+| Fundo da aba | `background.jpg` | localizado; JPG ainda não decodifica |
+| Pacote | `images.bin` (`packedImages=yes`) | localizado; formato ainda não aberto |
+
+Na aba, tile com arte desenha a capa de verdade (box2d/cartucho),
+o cabeçalho da fileira desenha o logo e o Modal Y mostra a
+miniatura do cartucho com selo `[cartucho]`.
 
 ## Config (`config.ini`)
 
