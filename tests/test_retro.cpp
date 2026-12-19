@@ -366,7 +366,7 @@ int main(){
   // e dentro do blob, arquivo = 8+offset. Regressao 2026-12-19.
   {
     RgbaImage px; px.w=2; px.h=2;
-    px.rgba={255,0,0,255, 0,255,0,255, 0,0,255,255, 9,9,9,255};
+    px.px={255,0,0,255, 0,255,0,255, 0,0,255,255, 9,9,9,255};
     std::string png=encodePng(px);
     std::string pack;
     auto w32=[&](std::uint32_t v){ for(int i=0;i<4;i++)

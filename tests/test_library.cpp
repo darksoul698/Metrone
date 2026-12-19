@@ -88,6 +88,10 @@ int main(){
   for(auto& o:opts){ hasGerar|=o.id=="gerar";
                      hasRetro|=o.id=="retro"; }
   assert(hasGerar&&hasRetro);
+  // Icones/grupos do modal completo (foto): toda opcao tem
+  // icone Fluent e grupo; Jogar abre no grupo Jogo.
+  for(auto& o:opts){ assert(o.icon>=0xE000); assert(!o.group.empty()); }
+  assert(opts[0].id=="jogar"&&opts[0].group=="Jogo");
   assert(libraryGameOptions(catalog[0]).size()==4);
   // Armazenamento da foto: 99% usado, 3,3 GB livres de 238 GB.
   StorageInfo s; s.device="USB 1"; s.valid=true;

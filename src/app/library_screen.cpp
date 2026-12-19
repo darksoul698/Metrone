@@ -6,6 +6,7 @@
 #include "render/text.h"
 #include "system/settings_menu.h"
 #include "retro/cover_gen.h"
+#include "ui/icons.h"
 // Tela Biblioteca numa tela so (foto Series360, 2026-12-19):
 // categorias a esquerda, grade de capas, topo com icones/busca/
 // ordenar, rodape de dicas, opcoes do jogo em modal (X) e opcoes
@@ -80,8 +81,10 @@ bool App::libraryFrame(const PadState& pad){
     if(!it){ gameModalOpen_=false; return true; }
     auto opts=libraryGameOptions(it->game);
     int count=(int)opts.size();
-    if(e.down) gameModalField_=(gameModalField_+1)%count;
-    if(e.up) gameModalField_=(gameModalField_+count-1)%count;
+    if(e.down) gameModalField_=std::min(count-1,gameModalField_+2);
+    if(e.up) gameModalField_=std::max(0,gameModalField_-2);
+    if(e.right) gameModalField_=std::min(count-1,gameModalField_+1);
+    if(e.left) gameModalField_=std::max(0,gameModalField_-1);
     if(e.b||e.x) gameModalOpen_=false;
     else if(e.a){
       std::string id=opts[gameModalField_].id;
@@ -203,24 +206,28 @@ void App::drawLibrary(QuadBatcher& batch){
           th::kLibCatX+72,640,0xFF8FA3B8u,fontTextureId_);
     }
   }
-  // Topo: icones home/biblioteca/config + busca + ordenar.
-  const char* icons[3]={"Inicio","Biblioteca","Config"};
-  const float iconX[3]={gridX+90,gridX+180,gridX+300};
+  // Topo: icones Início/Biblioteca/Config (foto), sublinhado
+  // verde so sob o ativo, sem cruzar texto.
+  const std::uint32_t topIcons[3]={icon::kHome,icon::kLibraryFilled,
+                                   icon::kSettings};
+  const float iconX[3]={gridX+120,gridX+190,gridX+260};
   for(int i=0;i<3;i++){
     float x=iconX[i];
     bool sel=lib_.zone==LibraryZone::Top&&lib_.topIndex==i;
-    if(sel) batch.solid({x-8,52,measureText(assets_.font(),15,icons[i])+16,36},0xFF22303Eu,6);
-    drawTextQuads(batch,assets_.font(),15,icons[i],x,76,
+    if(sel) batch.solid({x-10,44,52,52},0xFF22303Eu,8);
+    drawIcon(batch,assets_.font(),topIcons[i],30,x,82,
         i==1?0xFFFFFFFFu:0xFF8FA3B8u,fontTextureId_);
-    if(i==1) batch.solid({x,88,measureText(assets_.font(),15,icons[i]),3},th::kLibFocus);
+    if(i==1) batch.solid({x+3,92,24,3},th::kLibFocus,1);
   }
   float searchX=th::kCanvasW-th::kMarginX-260;
   bool searchSel=lib_.zone==LibraryZone::Top&&lib_.topIndex==3;
   batch.solid({searchX,48,260,40},
       searchSel?0xFF2A3A4Au:0xFF1B2634u,20);
+  drawIcon(batch,assets_.font(),icon::kSearch,20,searchX+16,78,
+           0xFF8FA3B8u,fontTextureId_);
   drawTextQuads(batch,assets_.font(),15,
       lib_.query.empty()?"Buscar na biblioteca":lib_.query,
-      searchX+22,74,0xFFB9C6D4u,fontTextureId_);
+      searchX+44,74,0xFFB9C6D4u,fontTextureId_);
   bool sortSel=lib_.zone==LibraryZone::Top&&lib_.topIndex==4;
   batch.solid({searchX+30,96,230,34},
       sortSel?0xFF2A3A4Au:0xFF1B2634u,4);
@@ -264,45 +271,143 @@ void App::drawLibrary(QuadBatcher& batch){
     drawTextQuads(batch,assets_.font(),15,
         truncateText(assets_.font(),15,retroStatus_,560),
         gridX,646,0xFFFFFF00u,fontTextureId_);
-  // Rodape de dicas (foto).
-  hint(batch,assets_,fontTextureId_,th::kLibCatX,
-       lib_.zone==LibraryZone::Categories?"A Voltar pras capas"
-                                          :"A Abrir",0xFF7ED957u);
-  hint(batch,assets_,fontTextureId_,250,"B Sair",0xFFE57373u);
-  hint(batch,assets_,fontTextureId_,330,
-       "Y Mostrar/esconder categorias",0xFFFFD54Fu);
-  hint(batch,assets_,fontTextureId_,640,"X Opcoes do jogo",
-       0xFF64B5F6u);
-  hint(batch,assets_,fontTextureId_,840,"LT/RT Categoria",
-       0xFFB9C6D4u);
+  // Rodape de dicas com icones dos botoes (foto).
+  auto foot=[&](float x,std::uint32_t btn,const std::string& text,
+                std::uint32_t color){
+    drawIcon(batch,assets_.font(),btn,22,x,704,0xFFFFFFFFu,
+             fontTextureId_);
+    hint(batch,assets_,fontTextureId_,x+28,text,color);
+    return x+28+measureText(assets_.font(),15,text)+26;
+  };
+  float fx=th::kLibCatX;
+  fx=foot(fx,icon::kBtnA,lib_.zone==LibraryZone::Categories
+      ?"Voltar pras capas":"Abrir",0xFFD7E2EEu);
+  fx=foot(fx,icon::kBtnB,"Sair",0xFFD7E2EEu);
+  fx=foot(fx,icon::kBtnY,"Categorias",0xFFD7E2EEu);
+  fx=foot(fx,icon::kBtnX,"Opcoes do jogo",0xFFD7E2EEu);
+  drawIcon(batch,assets_.font(),icon::kBtnLt,22,fx,704,
+           0xFFFFFFFFu,fontTextureId_);
+  drawIcon(batch,assets_.font(),icon::kBtnRt,22,fx+24,704,
+           0xFFFFFFFFu,fontTextureId_);
+  hint(batch,assets_,fontTextureId_,fx+52,"Categoria",0xFFD7E2EEu);
   if(gameModalOpen_) drawGameOptions(batch);
 }
 void App::drawGameOptions(QuadBatcher& batch){
   const LibraryItem* it=focusedLibraryItem();
   if(!it) return;
-  auto opts=libraryGameOptions(it->game);
-  float x=390,y=170,w=500,h=128+42*(float)opts.size();
-  batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xA6000000u);
-  batch.solid({x,y,w,h},0xF2141C26u,8);
-  drawTextQuads(batch,assets_.font(),22,
-      truncateText(assets_.font(),22,it->game.name,w-56),
-      x+28,y+42,0xFFFFFFFFu,fontTextureId_);
-  drawTextQuads(batch,assets_.font(),15,it->categoryLabel,
-      x+28,y+68,0xFF8FA3B8u,fontTextureId_);
-  { int cw=0,ch=0;  // cartucho/midia do Salvia, se houver
-    int tex=pngTexture(it->game.cartPath,cw,ch);
-    if(tex>=0&&cw>0&&ch>0){
-      float tw=120.0f,th2=tw*ch/cw;
-      if(th2>150){ th2=150; tw=th2*cw/ch; }
-      batch.image({x+w-tw-24,y+76,tw,th2},tex,{0,0,1,1});
-    } }
-  for(size_t i=0;i<opts.size();i++){
-    float fy=y+122+42*(float)i;
-    if((int)i==gameModalField_)
-      batch.solid({x+16,fy-27,w-32,40},0xFF1F6F43u,4);
-    drawTextQuads(batch,assets_.font(),17,opts[i].label,x+28,fy,
+  const Game& g=it->game;
+  auto opts=libraryGameOptions(g);
+  // Fundo: arte do jogo escurecida (foto), senao painel escuro.
+  batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xF20B1118u);
+  { int bw=0,bh=0;
+    int tex=pngTexture(g.backgroundPath,bw,bh);
+    if(tex<0) tex=pngTexture(g.coverPath,bw,bh);
+    if(tex>=0) batch.image({0,0,th::kCanvasW,th::kCanvasH},tex,
+                           {0,0,1,1},0.35f);
+    batch.solid({0,0,th::kCanvasW,th::kCanvasH},0x99000000u); }
+  // Capa a esquerda + selos (tempo, recencia, save/state).
+  drawTile(batch,{69,150,190,268},g,false,0.0f);
+  float sy=452;
+  auto seal=[&](std::uint32_t ic,const std::string& text){
+    batch.solid({69,sy,190,36},0xCC1B2634u,18);
+    drawIcon(batch,assets_.font(),ic,20,84,sy+28,0xFFD7E2EEu,
+             fontTextureId_);
+    drawTextQuads(batch,assets_.font(),15,text,112,sy+24,
                   0xFFFFFFFFu,fontTextureId_);
+    sy+=46;
+  };
+  if(g.playSeconds>0){
+    std::uint64_t m=g.playSeconds/60;
+    seal(icon::kClock,m>=60?std::to_string(m/60)+" h "+
+         std::to_string(m%60)+" min":std::to_string(m)+" min");
   }
+  if(g.lastPlayedRank==1) seal(icon::kHistory,"aberto hoje");
+  else if(g.lastPlayedRank>1) seal(icon::kHistory,"recente");
+  if(g.hasState) seal(icon::kPlay,"continuar (state)");
+  else if(g.hasSave) seal(icon::kCheck,"save presente");
+  if(g.hasCheat) seal(icon::kStar,"cheats");
+  // Titulo + categoria/ID.
+  float x=292;
+  drawTextQuads(batch,assets_.font(),34,
+      truncateText(assets_.font(),34,g.name,560),x,196,
+      0xFFFFFFFFu,fontTextureId_);
+  char idLine[96];
+  std::snprintf(idLine,sizeof idLine,"%s  -  ID %08X",
+                it->categoryLabel.c_str(),g.titleId);
+  drawTextQuads(batch,assets_.font(),15,idLine,x,224,0xFFB9C6D4u,
+                fontTextureId_);
+  // Acoes: Jogar largo, resto em grade 2 colunas agrupada.
+  float colW=262,rowH=46,gap=14,gy=248;
+  std::string lastGroup;
+  for(size_t i=0;i<opts.size();i++){
+    bool wide=opts[i].id=="jogar";
+    if(!wide&&opts[i].group!=lastGroup){
+      lastGroup=opts[i].group;
+      drawTextQuads(batch,assets_.font(),15,lastGroup,x,gy+16,
+                    0xFF8FA3B8u,fontTextureId_);
+      batch.solid({x+measureText(assets_.font(),15,lastGroup)+12,
+                   gy+11,2*colW+gap-
+                   measureText(assets_.font(),15,lastGroup)-12,1},
+                  0xFF3A4A5Au);
+      gy+=28;
+    }
+    int col=wide?0:(int)((i-1)%2);
+    float bx=x+col*(colW+gap);
+    float by=wide?gy:gy+((int)(i-1)/2)*(rowH+8);
+    float bw2=wide?2*colW+gap:colW;
+    bool sel=(int)i==gameModalField_;
+    batch.solid({bx,by,bw2,rowH},
+        sel?0xFFFFFFFFu:0xCC2A3A4Au,6);
+    if(sel) batch.solid({bx,by,bw2,3},th::kLibFocus,1);
+    drawIcon(batch,assets_.font(),opts[i].icon,22,bx+16,by+34,
+        sel?0xFF14202Cu:0xFFFFFFFFu,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),15,
+        truncateText(assets_.font(),15,opts[i].label,bw2-58),
+        bx+48,by+30,sel?0xFF14202Cu:0xFFFFFFFFu,fontTextureId_);
+    if(wide) gy+=rowH+18;
+    else if(col==1||i+1==opts.size()) { /* linha fechada */ }
+  }
+  // Descricao a direita (sinopse/formato do console).
+  float dx=880,dw=th::kCanvasW-th::kMarginX-dx;
+  drawTextQuads(batch,assets_.font(),15,it->categoryLabel,dx,224,
+                0xFFB9C6D4u,fontTextureId_);
+  std::string desc=it->description;
+  if(desc.empty()&&g.platform==Platform::Retro)
+    desc="Jogo retro via Salvia. Opcoes de shader, patch e "
+         "controle no modal retro.";
+  float dy=256;
+  std::string line,word;
+  auto flush=[&](){
+    if(line.empty()) return;
+    drawTextQuads(batch,assets_.font(),15,line,dx,dy,
+                  0xFFE8EEF4u,fontTextureId_);
+    dy+=24; line.clear();
+  };
+  for(size_t i=0;i<=desc.size();i++){
+    if(i==desc.size()||desc[i]==' '){
+      std::string cand=line.empty()?word:line+" "+word;
+      if(measureText(assets_.font(),15,cand)>dw&&!line.empty()){
+        flush(); line=word;
+      } else line=cand;
+      word.clear();
+      if(dy>600) break;
+    } else word+=desc[i];
+  }
+  flush();
+  { int cw=0,ch=0;  // cartucho/midia do Salvia, se houver
+    int tex=pngTexture(g.cartPath,cw,ch);
+    if(tex>=0&&cw>0&&ch>0){
+      float tw=150.0f,th2=tw*ch/cw;
+      if(th2>170){ th2=170; tw=th2*cw/ch; }
+      batch.image({dx,dy+16,tw,th2},tex,{0,0,1,1});
+    } }
+  // Rodape do modal com icones dos botoes.
+  drawIcon(batch,assets_.font(),icon::kBtnA,22,69,704,
+           0xFFFFFFFFu,fontTextureId_);
+  hint(batch,assets_,fontTextureId_,97,"Selecionar",0xFFD7E2EEu);
+  drawIcon(batch,assets_.font(),icon::kBtnB,22,230,704,
+           0xFFFFFFFFu,fontTextureId_);
+  hint(batch,assets_,fontTextureId_,258,"Voltar",0xFFD7E2EEu);
 }
 void App::drawSettings(QuadBatcher& batch){
   drawTextQuads(batch,assets_.font(),34,"Configuracoes",

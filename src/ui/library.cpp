@@ -1,4 +1,5 @@
 #include "ui/library.h"
+#include "ui/icons.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -31,11 +32,11 @@ std::vector<LibraryItem> buildLibraryItems(
   std::vector<LibraryItem> out;
   for(const Game& g:catalog){
     if(g.platform==Platform::Retro) continue;  // retro vem da aba
-    out.push_back({g,platformLabel(g.platform),-1});
+    out.push_back({g,platformLabel(g.platform),"",-1});
   }
   for(int i=0;i<(int)retro.size();i++)
     for(const Game& g:retro[i].games)
-      out.push_back({g,retro[i].display,i});
+      out.push_back({g,retro[i].display,retro[i].formatLine,i});
   return out;
 }
 bool libraryItemInCategory(const LibraryItem& item,
@@ -200,16 +201,21 @@ LibraryAction libraryNavigate(LibraryState& st,const PadState& p,
   return LibraryAction::None;
 }
 std::vector<LibraryOption> libraryGameOptions(const Game& g){
-  std::vector<LibraryOption> out={{"jogar","Jogar"},
-                                  {"detalhes","Detalhes"}};
+  std::vector<LibraryOption> out={
+      {"jogar","Jogar","Jogo",icon::kPlay},
+      {"detalhes","Detalhes","Jogo",icon::kInfo}};
   if(g.platform==Platform::Retro)
-    out.push_back({"gerar","Gerar executavel + capa"});
-  out.push_back({"favorito",g.favorite?"Remover dos favoritos"
-                                       :"Adicionar aos favoritos"});
-  out.push_back({"ocultar",g.hidden?"Mostrar na biblioteca"
-                                    :"Ocultar da biblioteca"});
+    out.push_back({"gerar","Gerar executavel + capa","Jogo",
+                   icon::kDownload});
+  out.push_back({"favorito",
+      g.favorite?"Remover dos favoritos":"Adicionar aos favoritos",
+      "Organizar",g.favorite?icon::kStarFilled:icon::kStar});
+  out.push_back({"ocultar",
+      g.hidden?"Mostrar na biblioteca":"Ocultar da biblioteca",
+      "Organizar",icon::kEyeOff});
   if(g.platform==Platform::Retro)
-    out.push_back({"retro","Opcoes retro (shader/patch/controle)"});
+    out.push_back({"retro","Opcoes retro (shader/patch/controle)",
+                   "Aparencia",icon::kSettings});
   return out;
 }
 int storageUsedPercent(const StorageInfo& s){

@@ -62,4 +62,21 @@ float drawTextQuads(QuadBatcher& batch,const Font& font,int nominal,
   }
   return pen-x;
 }
+float drawIcon(QuadBatcher& batch,const Font& font,
+               std::uint32_t codepoint,float size,float x,
+               float baselineY,std::uint32_t argb,int atlasTextureId){
+  const Subfont* sf=font.icons();
+  if(!sf||font.atlasW<=0||font.atlasH<=0) return 0;
+  const Glyph* g=sf->find(codepoint);
+  if(!g||g->w<=0||g->h<=0) return 0;
+  float k=size/(float)sf->nominal*100.0f/font.scalePct;
+  DrawQuad q;
+  q.rect={x,baselineY-size,size,size};
+  q.uv={(float)g->x/font.atlasW,(float)g->y/font.atlasH,
+        (float)(g->x+g->w)/font.atlasW,
+        (float)(g->y+g->h)/font.atlasH};
+  q.argb=argb; q.textureId=atlasTextureId;
+  batch.push(q);
+  return size;
+}
 } // namespace metrone

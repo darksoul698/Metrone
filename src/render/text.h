@@ -19,4 +19,10 @@ float drawTextQuads(QuadBatcher& batch,const Font& font,int nominal,
                     const std::string& utf8,float x,float baselineY,
                     std::uint32_t argb,int atlasTextureId,
                     float scale=1.0f);
+// Icone Fluent/proprio da subfonte de icones (codepoint 0xE000+,
+// assets/icones/icones.json), desenhado em size x size com baseline
+// em y. Sem glifo = nada desenhado, largura 0 (fallback honesto).
+float drawIcon(QuadBatcher& batch,const Font& font,
+               std::uint32_t codepoint,float size,float x,
+               float baselineY,std::uint32_t argb,int atlasTextureId);
 } // namespace metrone

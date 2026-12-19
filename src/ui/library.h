@@ -19,6 +19,7 @@ namespace metrone {
 struct LibraryItem {
   Game game;
   std::string categoryLabel;  // Arcade, Megadrive / Genesis...
+  std::string description;    // sinopse/formato p/ tela do jogo
   int retroSystem=-1;
 };
 struct LibraryCategory {
@@ -71,7 +72,10 @@ float libraryScrollTarget(int focus,int columns,float rowStep);
 int libraryColumns(bool showCategories);  // 6 com categorias (foto)
 
 // Opcoes do jogo (modal X): jogar/detalhes/gerar so onde cabe.
-struct LibraryOption { std::string id,label; };
+struct LibraryOption {
+  std::string id,label,group;  // Jogo / Organizar / Aparencia
+  std::uint32_t icon=0;        // codepoint Fluent (ui/icons.h)
+};
 std::vector<LibraryOption> libraryGameOptions(const Game& game);
 // Indicador de armazenamento da foto: "USB 1 / 3,3 GB livres de
 // 238 GB" + % usado p/ o anel. Sem dados = texto vazio.
