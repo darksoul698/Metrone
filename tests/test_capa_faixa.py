@@ -11,9 +11,11 @@ class TestCapaFaixa(unittest.TestCase):
     def test_tamanho_e_faixa(self):
         img = capa_faixa.compose_capa("genesis", "Mega Drive", "Vectorman")
         self.assertEqual(img.size, (424, 600))
-        # Pixel da faixa ~ azul Mega Drive; corpo diferente da faixa.
+        # Faixa preta com grade esverdeada (caixa Mega Drive).
         r, g, b = img.getpixel((400, 20))
-        self.assertGreater(b, r + 40)
+        self.assertLess(max(r, g, b), 30)
+        gr, gg, gb = img.getpixel((406, 20))  # linha vertical da grade
+        self.assertGreater(gg, gr + 20)
         self.assertNotEqual(img.getpixel((400, 20)), img.getpixel((400, 300)))
 
     def test_nomes_e_cores(self):

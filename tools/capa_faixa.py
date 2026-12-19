@@ -3,11 +3,12 @@
 
 A capa sai no formato que a dash usa: Series360 S3DV 424x600
 (tools/s3art.py), nome do arquivo = TitleID do stub. A faixa vai
-desenhada na propria arte -- topo colorido com o nome original do
-console (Mega Drive, Super Nintendo, Game Boy...) -- entao a faixa
-lateral do Series360 pode ficar oculta (config.ini faixa=0, global)
-sem duplicar: a nossa ja vai pronta na capa. Sem logo oficial:
-texto + cor do sistema + marca geometrica propria.
+desenhada na propria arte -- faixa preta com grade quadriculada fina
+(estilo caixa original Sega), apenas o nome do console em branco,
+sem slogan e sem logo oficial; a cor da grade varia por sistema
+para identificar de longe. Entao a faixa lateral do Series360 pode
+ficar oculta (config.ini faixa=0, global) sem duplicar: a nossa ja
+vai pronta na capa.
 
 Arte de entrada (libretro-thumbnails Named_Boxarts ou capa ao lado
 da ROM) entra abaixo da faixa com crop "cover" centrado no topo,
@@ -22,8 +23,8 @@ import s3art
 FAIXAS = {
     "nes": ("Nintendo", (198, 40, 40)),
     "snes": ("Super Nintendo", (106, 76, 147)),
-    "genesis": ("Mega Drive", (21, 101, 192)),
-    "megadrive": ("Mega Drive", (21, 101, 192)),
+    "genesis": ("Mega Drive", (64, 190, 160)),
+    "megadrive": ("Mega Drive", (64, 190, 160)),
     "megacd": ("Mega CD", (2, 119, 189)),
     "sega32x": ("Sega 32X", (40, 53, 147)),
     "sms": ("Master System", (0, 131, 143)),
@@ -155,24 +156,24 @@ def compose_capa(system, display, clean, art=None, com_faixa=True):
     if not com_faixa:
         return img
     d = ImageDraw.Draw(img)
-    # Faixa: gradiente da cor do sistema + filete claro embaixo.
-    for y in range(band):
-        t = y / max(1, band - 1)
-        d.line([(0, y), (w, y)],
-               fill=tuple(int(_shade(cor, 1.15)[i] +
-                              (_shade(cor, 0.72)[i] - _shade(cor, 1.15)[i]) * t)
-                          for i in range(3)))
-    d.rectangle([0, band - 4, w, band - 1], fill=_shade(cor, 1.55))
-    # Marca propria: tres quadradinhos (sem logo oficial).
-    for i in range(3):
-        x = 18 + i * 18
-        d.rounded_rectangle([x, band // 2 - 7, x + 13, band // 2 + 7],
-                            radius=3, fill=(255, 255, 255) if i == 1
-                            else _shade(cor, 1.7))
+    # Faixa preta com grade quadriculada fina na cor do sistema
+    # (referencia: caixa original Mega Drive), nome em branco,
+    # sem slogan, sem logo oficial.
+    grade = tuple(int(c + (255 - c) * 0.35) for c in cor)
+    d.rectangle([0, 0, w, band - 1], fill=(8, 8, 10))
+    passo = 14
+    for x in range(0, w, passo):
+        d.line([(x, 0), (x, band - 1)], fill=_shade(grade, 0.55), width=1)
+    for y in range(0, band, passo):
+        d.line([(0, y), (w, y)], fill=_shade(grade, 0.55), width=1)
+    d.rectangle([0, band - 3, w, band - 1], fill=grade)
     text = nome.upper()
-    font = _text_fit(d, text, w - 96, 34)
-    d.text((76, band // 2 - 2), text, font=font, fill=(255, 255, 255),
-           anchor="lm", stroke_width=1, stroke_fill=_shade(cor, 0.55))
+    font = _text_fit(d, text, w - 48, 36)
+    # Placa preta atras do nome p/ grade nao brigar com a leitura.
+    tw = d.textlength(text, font=font)
+    d.rectangle([16, 10, 32 + tw, band - 12], fill=(8, 8, 10))
+    d.text((24, band // 2 - 2), text, font=font, fill=(255, 255, 255),
+           anchor="lm")
     return img
 
 
