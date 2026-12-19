@@ -34,7 +34,8 @@ static PadState effectivePad(NavState& n,const PadState& raw){
   return p;
 }
 NavResult navigate(NavState& n,const PadState& rawPad,
-                   const std::vector<int>& rows,int libCount){
+                   const std::vector<int>& rows,int libCount,
+                   const std::vector<int>& retroRows){
   NavResult r;
   PadState p=effectivePad(n,rawPad);
   if(p.back&&n.screen==Screen::Home){ r.quit=true; return r; }
@@ -52,9 +53,25 @@ NavResult navigate(NavState& n,const PadState& rawPad,
         if(p.left&&n.col>0) n.col--;
         if(p.left||p.right) n.desiredCol=n.col;
       }
+      if(p.rb) n.screen=Screen::RetroTab;  // aba Retro integrada
       if(p.y) n.screen=Screen::Library;
       if(p.start) n.screen=Screen::Settings;
       if(p.a){ r.launch=true; r.launchIndex=n.col; }
+      break; }
+    case Screen::RetroTab: {
+      if(!retroRows.empty()){
+        n.retroRow=std::max(0,std::min(n.retroRow,
+                                       (int)retroRows.size()-1));
+        if(p.down&&n.retroRow+1<(int)retroRows.size()) n.retroRow++;
+        if(p.up&&n.retroRow>0) n.retroRow--;
+        int size=retroRows[n.retroRow];
+        n.retroCol=size>0?std::min(n.retroDesiredCol,size-1):0;
+        if(p.right&&n.retroCol+1<size) n.retroCol++;
+        if(p.left&&n.retroCol>0) n.retroCol--;
+        if(p.left||p.right) n.retroDesiredCol=n.retroCol;
+        if(p.a&&size>0) r.retroLaunch=true;
+        if(p.x&&size>0) r.retroGenerate=true;
+      }
       break; }
     case Screen::Library: {
       int dx=(p.right?1:0)-(p.left?1:0), dy=(p.down?1:0)-(p.up?1:0);
@@ -69,6 +86,20 @@ NavResult navigate(NavState& n,const PadState& rawPad,
       else if(p.a) r.settingsActivate=n.settingsIndex;
       break; }
     default: break;
+  }
+  // Aba Retro: rolagem e foco animado iguais aos da estante.
+  if(n.screen==Screen::RetroTab){
+    float rt=scrollTargetForNavRow(n.retroRow);
+    n.retroScroll+=(rt-n.retroScroll)*theme::kScrollLerp;
+    if(std::fabs(rt-n.retroScroll)<0.5f) n.retroScroll=rt;
+    int size=retroRows.empty()?0
+        :retroRows[std::min(n.retroRow,(int)retroRows.size()-1)];
+    if((int)n.focusAnims.size()!=size) n.focusAnims.assign(size,0.0f);
+    for(int i=0;i<size;i++){
+      float tg=(i==n.retroCol)?1.0f:0.0f;
+      n.focusAnims[i]+=(tg-n.focusAnims[i])*theme::kFocusLerp;
+    }
+    return r;
   }
   // Rolagem vertical acompanha a fileira focada (lerp do Series360).
   float target=scrollTargetForNavRow(n.row);

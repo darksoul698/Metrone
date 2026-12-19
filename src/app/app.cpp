@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include <algorithm>
 #include <cstdio>
 #include "theme/theme.h"
 #include "ui/grid.h"
@@ -29,6 +30,12 @@ bool App::init(){
   { std::string cache;
     if(files_.readText(store_.paths().join("retro.cache"),cache))
       retroCache_=parseRetroCache(cache); }
+  { std::string lib;  // aba Retro: biblioteca do enriquecedor
+    if(files_.readText(config_.retroLibrary,lib))
+      retroTab_=parseRetroLibrary(lib,config_);
+    std::printf("metrone: aba retro %u sistema(s)\n",
+                (unsigned)retroTab_.size()); }
+  restoreReturnMarker();
   assets_.loadFont(config_);   // fallback embutido se faltar
   const Font& font=assets_.font();
   fontTextureId_=platform_.uploadTexture(font.atlasW,font.atlasH,true,
@@ -53,6 +60,14 @@ static int bannerTexture(IPlatform& platform,Assets& assets,
   return id;
 }
 const Game* App::focusedGame() const {
+  if(nav_.screen==Screen::RetroTab){
+    if(nav_.retroRow>=0&&nav_.retroRow<(int)retroTab_.size()){
+      const GameList& games=retroTab_[nav_.retroRow].games;
+      if(nav_.retroCol>=0&&nav_.retroCol<(int)games.size())
+        return &games[nav_.retroCol];
+    }
+    return nullptr;
+  }
   if(nav_.screen==Screen::Library){
     if(nav_.libraryIndex>=0&&nav_.libraryIndex<(int)catalog_.size())
       return &catalog_[nav_.libraryIndex];
@@ -88,8 +103,15 @@ void App::saveRetroCache(){
 }
 bool App::launchRetro(const Game& g){
   ReturnMarker marker;
-  marker.screen=nav_.screen==Screen::Library?"biblioteca":"home";
-  marker.row=nav_.row; marker.focus=nav_.col; marker.systemId=g.systemId;
+  marker.systemId=g.systemId; marker.game=g.name;
+  if(nav_.screen==Screen::RetroTab){
+    marker.screen="retro"; marker.row=nav_.retroRow;
+    marker.focus=nav_.retroCol; marker.scroll=(int)nav_.retroScroll;
+  } else {
+    marker.screen=nav_.screen==Screen::Library?"biblioteca":"home";
+    marker.row=nav_.row; marker.focus=nav_.col;
+    marker.scroll=(int)nav_.scroll;
+  }
   RetroLaunchPlan plan=buildRetroLaunchPlan(config_,g,optionsFor(g),marker,
       [](const std::string& p){
         std::FILE* f=std::fopen(p.c_str(),"rb");
@@ -105,6 +127,36 @@ bool App::launchRetro(const Game& g){
               plan.useAutoboot?"autoboot":"launchdata",
               maskSecret(config_.raToken).c_str());
   return platform_.launchTitle(plan.runnerPath);
+}
+void App::restoreReturnMarker(){
+  std::string text; ReturnMarker m;
+  if(!files_.readText(store_.paths().returnMarker(),text)||
+     !parseReturnMarker(text,m)) return;
+  if(m.screen=="retro"&&!retroTab_.empty()){
+    nav_.screen=Screen::RetroTab;
+    nav_.retroRow=std::max(0,std::min(m.row,(int)retroTab_.size()-1));
+    for(int i=0;i<(int)retroTab_.size();i++)
+      if(retroTab_[i].id==m.systemId) nav_.retroRow=i;
+    const GameList& games=retroTab_[nav_.retroRow].games;
+    nav_.retroCol=std::max(0,std::min(m.focus,
+                                      (int)games.size()-1));
+    for(int i=0;i<(int)games.size();i++)
+      if(games[i].name==m.game) nav_.retroCol=i;
+    nav_.retroDesiredCol=nav_.retroCol;
+    nav_.retroScroll=(float)m.scroll;
+    std::printf("metrone: retorno p/ aba retro (%s)\n",
+                m.game.c_str());
+  } else if(m.screen=="biblioteca"){
+    nav_.screen=Screen::Library; nav_.libraryIndex=m.focus;
+  } else {
+    nav_.row=m.row; nav_.col=m.focus; nav_.desiredCol=m.focus;
+    nav_.scroll=(float)m.scroll;
+  }
+  // Consome o marcador: proxima abertura comeca na home, salvo
+  // novo lancamento gravar outro retorno.
+  ReturnMarker home; home.screen="home";
+  files_.writeText(store_.paths().returnMarker(),
+                   serializeReturnMarker(home));
 }
 int App::run(){
   while(true){
@@ -156,7 +208,24 @@ int App::run(){
     std::vector<int> rowSizes;
     for(const RowConfig& r:config_.home.rows)
       if(r.visible) rowSizes.push_back((int)selectRow(catalog_,r).size());
-    NavResult res=navigate(nav_,pad,rowSizes,(int)catalog_.size());
+    std::vector<int> retroSizes;
+    for(const RetroTabSystem& s:retroTab_)
+      retroSizes.push_back((int)s.games.size());
+    NavResult res=navigate(nav_,pad,rowSizes,(int)catalog_.size(),
+                           retroSizes);
+    if(res.retroLaunch){
+      const Game* g=focusedGame();
+      if(g) launchRetro(*g);  // grava retorno aba+foco antes
+    }
+    if(res.retroGenerate){
+      const Game* g=focusedGame();
+      if(g&&nav_.retroRow<(int)retroTab_.size()){
+        RetroGenerateResult gen=generateRetroShortcut(
+            files_,config_,*g,retroTab_[nav_.retroRow].display);
+        retroStatus_=gen.message;
+        std::printf("metrone: %s\n",gen.message.c_str());
+      }
+    }
     if(res.quit) return 0;
     if(res.settingsActivate>=0){
       SystemUiResult uiResult;
@@ -191,6 +260,7 @@ void App::frame(const PadState&){
   if(splash) drawSplash(batch);
   else if(config_.debugVisual) drawDebug(batch);
   else if(nav_.screen==Screen::Library) drawLibrary(batch);
+  else if(nav_.screen==Screen::RetroTab) drawRetroTab(batch);
   else drawHome(batch);
   if(retroModalOpen_&&!splash) drawRetroModal(batch);
   platform_.drawQuads(batch.buildVertices(),batch.quads());
@@ -266,6 +336,8 @@ void App::drawTile(QuadBatcher& batch,const Rect& r,const Game& game,
                 r.bottom()-9,0xFFFFFFFFu,fontTextureId_);
 }
 void App::drawHome(QuadBatcher& batch){
+  drawTextQuads(batch,assets_.font(),17,"RB  Retro",
+                th::kCanvasW-220,64,0xFFB9C6D4u,fontTextureId_);
   float baseY=th::kMainRowBaseY-nav_.scroll;
   int visibleRow=0;
   for(const RowConfig& cfg:config_.home.rows){
@@ -308,6 +380,58 @@ void App::drawLibrary(QuadBatcher& batch){
   }
 }
 
+void App::drawRetroTab(QuadBatcher& batch){
+  drawTextQuads(batch,assets_.font(),44,"Retro",th::kMarginX,84,
+                0xFFFFFFFFu,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),17,
+      "A jogar   Y opcoes   X gerar executavel   B voltar",
+      th::kMarginX,116,0xFFB9C6D4u,fontTextureId_);
+  if(retroTab_.empty()){
+    // Tela vazia honesta, nunca preta: falta a biblioteca.
+    drawTextQuads(batch,assets_.font(),22,
+        "Sem biblioteca retro ainda.",th::kMarginX,220,
+        0xFFFFFFFFu,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),17,
+        "No PC, rode o enriquecedor (enriquecer_salvia.py) sobre",
+        th::kMarginX,262,0xFFB9C6D4u,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),17,
+        "a pasta de ROMs e copie o biblioteca.txt gerado para",
+        th::kMarginX,290,0xFFB9C6D4u,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),17,
+        "a pasta do Metrone, ao lado do default.xex.",
+        th::kMarginX,318,0xFFB9C6D4u,fontTextureId_);
+    return;
+  }
+  RowConfig cfg; cfg.title=""; cfg.showTitle=false;
+  float baseY=th::kMainRowBaseY-nav_.retroScroll;
+  for(int row=0;row<(int)retroTab_.size();row++){
+    const RetroTabSystem& sys=retroTab_[row];
+    float tileH=rowTileH(cfg,row==0);
+    if(rowFullyVisible(baseY,tileH)){
+      RowLayout layout=layoutRow(cfg,(int)sys.games.size(),baseY,
+          row==nav_.retroRow?nav_.retroCol:-1,
+          row==nav_.retroRow?nav_.focusAnims
+                            :std::vector<float>(),row==0);
+      drawTextQuads(batch,assets_.font(),22,sys.display,
+                    th::kMarginX,rowTitleBaseline(baseY,tileH),
+                    0xFFFFFFFFu,fontTextureId_);
+      for(int pass=0;pass<2;pass++)
+        for(const TilePlacement& tp:layout.tiles){
+          bool focused=row==nav_.retroRow&&tp.index==nav_.retroCol;
+          if(focused!=(pass==1)) continue;
+          if(tp.index>=(int)sys.games.size()) continue;
+          if(tp.rect.x>=th::kCanvasW) continue;
+          drawTile(batch,tp.rect,sys.games[tp.index],focused,
+                   tp.focusAnim);
+        }
+    }
+    baseY+=rowStepY(cfg);
+  }
+  if(!retroStatus_.empty())
+    drawTextQuads(batch,assets_.font(),17,
+        truncateText(assets_.font(),17,retroStatus_,1100),
+        th::kMarginX,700,0xFFFFFF00u,fontTextureId_);
+}
 void App::drawRetroModal(QuadBatcher& batch){
   const Game* g=focusedGame();
   if(!g) return;

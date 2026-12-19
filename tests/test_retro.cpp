@@ -7,6 +7,8 @@
 #include "retro/retro.h"
 #include "retro/autoboot.h"
 #include "paths/state.h"
+#include "retro/retro_tab.h"
+#include "ui/screens.h"
 using namespace metrone;
 static int failures=0;
 #define CHECK(c) do{ if(!(c)){ std::printf("FALHOU %s:%d %s\n",\
@@ -282,6 +284,79 @@ int main(){
   Config cc2=parseConfig(serializeConfig(cc));
   CHECK(cc2.retroAutoboot==cc.retroAutoboot);
   CHECK(cc2.retroShortcutOptions=="back+y");
+
+  // Aba Retro: biblioteca.txt -> sistemas/jogos, caminho do dono
+  Config tabCfg;
+  auto tab=parseRetroLibrary(
+    "genesis|Genesis|Vectorman|Vectorman.SMD|ABCD1234|capa|1\n"
+    "genesis|Genesis|Sonic|Sonic.md|-|-|0\n"
+    "snes|Super Nintendo|Super Mario World|smw.sfc|-|-|0\n"
+    "linha quebrada\n",tabCfg);
+  CHECK(tab.size()==2&&tab[0].games.size()==2);
+  CHECK(tab[0].games[1].name=="Vectorman");
+  CHECK(tab[0].games[1].path==
+        "Hdd1:/Apps/Salvia360\\roms\\Genesis\\Vectorman.SMD");
+  CHECK(tab[0].games[1].platform==Platform::Retro);
+  CHECK(parseRetroLibrary("",tabCfg).empty());
+  // Maquina de estado: RB entra, navega, A lanca, X gera, B volta
+  NavState nav; PadState pad;
+  pad.rb=true; navigate(nav,pad,{3,3},10,{2,1});
+  CHECK(nav.screen==Screen::RetroTab);
+  pad=PadState{}; navigate(nav,pad,{3,3},10,{2,1});
+  pad.right=true; navigate(nav,pad,{3,3},10,{2,1});
+  CHECK(nav.retroCol==1);
+  pad=PadState{}; navigate(nav,pad,{3,3},10,{2,1});
+  pad.down=true; navigate(nav,pad,{3,3},10,{2,1});
+  CHECK(nav.retroRow==1&&nav.retroCol==0);  // clamp na fileira menor
+  pad=PadState{}; navigate(nav,pad,{3,3},10,{2,1});
+  pad.a=true;
+  CHECK(navigate(nav,pad,{3,3},10,{2,1}).retroLaunch);
+  pad=PadState{}; navigate(nav,pad,{3,3},10,{2,1});
+  pad.x=true;
+  CHECK(navigate(nav,pad,{3,3},10,{2,1}).retroGenerate);
+  pad=PadState{}; navigate(nav,pad,{3,3},10,{2,1});
+  pad.b=true; navigate(nav,pad,{3,3},10,{2,1});
+  CHECK(nav.screen==Screen::Home);
+  // Retorno perfeito: marcador ida-e-volta aba/sistema/jogo/rolagem
+  ReturnMarker rm; rm.screen="retro"; rm.row=0; rm.focus=1;
+  rm.systemId="genesis"; rm.game="Vectorman"; rm.scroll=220;
+  ReturnMarker rmBack;
+  CHECK(parseReturnMarker(serializeReturnMarker(rm),rmBack));
+  CHECK(rmBack.screen=="retro"&&rmBack.game=="Vectorman"&&
+        rmBack.focus==1&&rmBack.scroll==220);
+  // X gera executavel solto: stub fake XEX2 remendavel + rom.txt
+  struct FakeFiles : IStateFiles {
+    std::map<std::string,std::string> f;
+    bool readText(const std::string& p,std::string& o) override {
+      auto it=f.find(p); if(it==f.end()) return false;
+      o=it->second; return true; }
+    bool writeText(const std::string& p,
+                   const std::string& s) override {
+      f[p]=s; return true; }
+    bool exists(const std::string& p) override {
+      return f.count(p)>0; }
+    bool ensureDir(const std::string&) override { return true; }
+  } fake;
+  std::string stub(0x400,'\0');
+  stub.replace(0,4,"XEX2");
+  auto put32=[&](size_t off,std::uint32_t v){
+    stub[off]=(char)(v>>24); stub[off+1]=(char)(v>>16);
+    stub[off+2]=(char)(v>>8); stub[off+3]=(char)v; };
+  put32(8,0x300); put32(16,0x100); put32(20,1);
+  put32(0x18,0x00040006); put32(0x1C,0x200);
+  fake.f[tabCfg.retroStubTemplate]=stub;
+  RetroGenerateResult gen=generateRetroShortcut(
+      fake,tabCfg,tab[0].games[1],"Genesis");
+  CHECK(gen.ok&&gen.created);
+  std::string devDir=auroraAliasToDevicePath(gen.dir);
+  CHECK(fake.exists(devDir+"\\default.xex"));
+  CHECK(fake.f[devDir+"\\rom.txt"].find("Vectorman.SMD")!=
+        std::string::npos);
+  CHECK(fake.f[devDir+"\\rom.txt"].find("Genesis-Plus-GX.xex")!=
+        std::string::npos);
+  RetroGenerateResult gen2=generateRetroShortcut(
+      fake,tabCfg,tab[0].games[1],"Genesis");
+  CHECK(gen2.ok&&!gen2.created);  // idempotente
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("testes retro OK\n");
   return 0;

@@ -9,6 +9,7 @@
 #include "paths/state.h"
 #include "system/system_ui.h"
 #include "retro/autoboot.h"
+#include "retro/retro_tab.h"
 #include <map>
 namespace metrone {
 class App {
@@ -22,6 +23,8 @@ class App {
   void drawTile(QuadBatcher& batch,const Rect& r,const Game& game,
                 bool focused,float focusAnim);
   void drawLibrary(QuadBatcher& batch);
+  void drawRetroTab(QuadBatcher& batch);
+  void restoreReturnMarker();  // retorno.txt: reabre onde saiu
   void drawDebug(QuadBatcher& batch);
   void drawSplash(QuadBatcher& batch);
   // Retro/Salvia: A grava autoboot.ini e lanca o runner; Y abre o
@@ -46,6 +49,8 @@ class App {
   int frames_=0;  // splash proprio: primeiros ~72 frames (1,2 s)
   std::map<std::string,int> bannerTextureIds_;
   RetroOptionsCache retroCache_;   // retro.cache (Modal Y)
+  std::vector<RetroTabSystem> retroTab_;  // biblioteca.txt (aba)
+  std::string retroStatus_;        // aviso da aba (X gerou/falhou)
   bool retroModalOpen_=false;
   int retroModalField_=0;
   std::string retroModalRom_;

@@ -32,7 +32,7 @@ set(PORTABLE_SOURCES
   src/system/settings_menu.cpp
   src/retro/systems.cpp
   src/retro/retro.cpp
-  src/retro/autoboot.cpp
+  src/retro/autoboot.cpp src/retro/retro_tab.cpp
   src/paths/state.cpp
   src/app/app.cpp)
 add_library(metrone_core STATIC ${PORTABLE_SOURCES})

@@ -167,7 +167,8 @@ RetroCommand buildRetroCommand(const Config& cfg,const Game& game,
 std::string serializeReturnMarker(const ReturnMarker& m){
   std::ostringstream o;
   o<<"tela="<<m.screen<<"\nfileira="<<m.row<<"\nfoco="<<m.focus
-   <<"\nsistema="<<m.systemId<<"\n";
+   <<"\nsistema="<<m.systemId<<"\njogo="<<m.game
+   <<"\nrolagem="<<m.scroll<<"\n";
   return o.str();
 }
 bool parseReturnMarker(const std::string& text,ReturnMarker& out){
@@ -178,9 +179,12 @@ bool parseReturnMarker(const std::string& text,ReturnMarker& out){
     std::string k=trim(line.substr(0,eq)),v=trim(line.substr(eq+1));
     if(k=="tela"&&!v.empty()){ m.screen=v; any=true; }
     else if(k=="sistema"){ m.systemId=v; any=true; }
-    else if(k=="fileira"||k=="foco"){
+    else if(k=="jogo"){ m.game=v; any=true; }
+    else if(k=="fileira"||k=="foco"||k=="rolagem"){
       try{ int n=std::stoi(v);
-        if(k=="fileira") m.row=n<0?0:n; else m.focus=n<0?0:n;
+        if(k=="fileira") m.row=n<0?0:n;
+        else if(k=="foco") m.focus=n<0?0:n;
+        else m.scroll=n<0?0:n;
         any=true;
       }catch(...){}
     }

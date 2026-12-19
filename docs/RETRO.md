@@ -368,3 +368,74 @@ SNES): gerador/config detectam `.ips/.bps/.ups/.ppf` com o mesmo
 nome base, preenchem `patch=` e oferecem o selo PT-BR. Softpatch
 depende do core — o Snes9x pode não aplicar sozinho; sem prometer,
 o caminho garantido é o aplicador da dash ou cópia patcheada local.
+
+## Aba Retro integrada (2026-12-19)
+
+Decisão do dono: o Salvia Config vira **aba da dash**. RB na home
+entra na aba Retro; B volta para a home, sem sair do Metrone.
+Sistemas e jogos vêm de `biblioteca.txt` (enriquecedor no PC,
+identificação por CRC) ao lado do `default.xex`
+(`retro_biblioteca=` no config.ini). Uma fileira por sistema,
+capa procedural/arte quando houver, foco animado igual ao da
+estante. **A** joga (autoboot + launch do core), **Y** abre o
+Modal de opções (shader, proporção, patch, controle), **X** gera
+o executável solto do jogo focado em `retro_saida=`
+(padrão `Hdd1:\Games\Retro\<Sistema>\<Jogo>\default.xex+rom.txt`,
+cópia do `rom-stub.xex` ao lado da dash, TitleID remendado,
+idempotente). Sem `biblioteca.txt`, a aba mostra tela vazia
+honesta com a instrução de gerar a biblioteca — nunca tela preta.
+
+### Retorno perfeito
+
+Antes de lançar, a aba grava `retorno.txt` com
+`tela=retro`, sistema, jogo focado, fileira/coluna e rolagem.
+Ao abrir, o Metrone lê, restaura aba+foco e consome o marcador.
+Sair do jogo cai na **dash padrão do DashLaunch**: para o ciclo
+fechar sozinho ("parecendo que nunca saiu"), o Metrone precisa
+ser a dash padrão. Sem isso, volta para a dash atual e o estado
+da aba espera a próxima abertura do Metrone, restaurando igual.
+
+### Paridade visual com o Series360 (padrão adotado)
+
+O Series360 é o padrão de layout e de núcleo de fontes. A aba
+usa as constantes já extraídas dele (`src/theme/theme.h`), sem
+copiar assets nem fontes — só padrão/constantes observadas;
+fontes seguem `.bin` substituíveis em `assets/fontes/`
+(`fontes[_alt][_c][_hd].bin`, docs/ASSETS.md).
+
+Checklist de paridade (conferir no console, foto ao lado):
+
+- [ ] Canvas lógico 1280×720, margem lateral 69
+- [ ] Bloco 126,125 de largura, passo 145,125 (vão 19)
+- [ ] Retrato ×1,41; fileiras com altura 149; raio de canto 4
+- [ ] Sombra deslocada (+3,+2); faixa lateral 94/512 da altura
+- [ ] Foco 1,25× na fileira principal, 1,07× nas demais,
+      borda branca 3px, lerp 0,25/frame
+- [ ] Rolagem vertical lerp 0,20; título sempre acima da fileira
+- [ ] Nome dentro do bloco, truncado, sem vazar para o vizinho
+- [ ] Fonte `.bin` substituível carregando (sem fallback)
+- [ ] Fundo gradiente escuro sem banding; crossfade +1/14
+
+### Teste do ciclo com o Series360 hoje (dash padrão atual)
+
+1. Copie a pasta `Metrone\` do `Metrone-teste.zip` inteira para
+   o console (ex. `Hdd1:\apps\Metrone\`), com o `biblioteca.txt`
+   de exemplo (Vectorman) e o `rom-stub.xex` ao lado do
+   `default.xex`. Não mexa no `launch.ini`.
+2. Pelo Series360, abra o Metrone, aperte **RB** (aba Retro),
+   foque o Vectorman e aperte **A**: o jogo abre direto no
+   Salvia. Saia do jogo (Back+Start / sair do Salvia): volta
+   para o **Series360**, que é a dash padrão de hoje.
+3. Abra o Metrone de novo pelo Series360: ele reabre **na aba
+   Retro, com o Vectorman focado** — o estado esperou. B volta
+   para a home. (Se a ROM ainda for `.SMD`, converta com
+   `tools/smd2bin.py` e ajuste o nome no `biblioteca.txt`.)
+
+### Teste do ciclo com o Metrone como padrão (depois)
+
+1. Quando o Metrone estiver pronto para ser a dash padrão,
+   aponte o DashLaunch para ele (decisão e backup do
+   `launch.ini` antes; Series360 continua instalado).
+2. RB → aba Retro → A no jogo → sair do jogo: cai direto no
+   Metrone, na mesma aba e no mesmo foco, sem passar por outra
+   dash. É o ciclo "nunca saiu da dash" fechado.

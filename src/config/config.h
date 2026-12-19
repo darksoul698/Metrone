@@ -41,6 +41,11 @@ struct Config {
   std::map<std::string,std::string> retroRunners;  // retro_runner_<sistema>
   std::string retroReturn="game:/default.xex";  // volta p/ a dash
   std::string retroSalviaCfg="Hdd1:/Apps/Salvia360/salvia.cfg";
+  // Aba Retro integrada: biblioteca do enriquecedor ao lado da
+  // dash, saida dos executaveis soltos (X) e stub template.
+  std::string retroLibrary="game:\\biblioteca.txt";
+  std::string retroOutputDir="Hdd1:\\Games\\Retro";
+  std::string retroStubTemplate="game:\\rom-stub.xex";
   // Atalhos dentro do jogo. Codigo publico do Salvia: SELECT+Y abre
   // opcoes; o projeto antigo do dono usava Back+Y. Configuravel,
   // sem afirmar um dos dois errado (docs/RETRO.md).

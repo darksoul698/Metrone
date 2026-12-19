@@ -95,6 +95,9 @@ Config parseConfig(const std::string& text){
     else if(k=="retro_runner"&&!v.empty()) c.retroRunner=v;
     else if(k=="retro_retorno"&&!v.empty()) c.retroReturn=v;
     else if(k=="retro_salvia_cfg"&&!v.empty()) c.retroSalviaCfg=v;
+    else if(k=="retro_biblioteca"&&!v.empty()) c.retroLibrary=v;
+    else if(k=="retro_saida"&&!v.empty()) c.retroOutputDir=v;
+    else if(k=="retro_stub"&&!v.empty()) c.retroStubTemplate=v;
     else if(k=="retro_atalho_opcoes"&&!v.empty()) c.retroShortcutOptions=v;
     else if(k=="retro_atalho_sair"&&!v.empty()) c.retroShortcutExit=v;
     else if(k=="ra_usuario") c.raUser=v;
@@ -150,6 +153,9 @@ std::string serializeConfig(const Config& c){
     o<<"retro_runner_"<<kv.first<<"="<<kv.second<<"\n";
   o<<"retro_retorno="<<c.retroReturn<<"\n";
   o<<"retro_salvia_cfg="<<c.retroSalviaCfg<<"\n";
+  o<<"retro_biblioteca="<<c.retroLibrary<<"\n";
+  o<<"retro_saida="<<c.retroOutputDir<<"\n";
+  o<<"retro_stub="<<c.retroStubTemplate<<"\n";
   o<<"retro_atalho_opcoes="<<c.retroShortcutOptions<<"\n";
   o<<"retro_atalho_sair="<<c.retroShortcutExit<<"\n";
   o<<"ra_usuario="<<c.raUser<<"\n";

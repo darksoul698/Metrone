@@ -71,6 +71,8 @@ struct FakeRetroLauncher : IRetroLauncher {
 struct ReturnMarker {
   std::string screen="home", systemId;
   int row=0, focus=0;
+  std::string game;   // jogo focado (aba Retro: restaura pelo nome)
+  int scroll=0;       // rolagem vertical em px
 };
 std::string serializeReturnMarker(const ReturnMarker& m);
 bool parseReturnMarker(const std::string& text,ReturnMarker& out);
