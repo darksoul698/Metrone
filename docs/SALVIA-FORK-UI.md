@@ -198,3 +198,95 @@ como está (dependência faltando é o risco da fase 0).
 - Nosso contexto: `docs/SALVIA-XEX-POR-ROM.md` §9 (rotas de
   visual), `docs/SALVIA-CONFIG-XEX.md` (identificação por
   conteúdo, fontes de enriquecimento)
+
+## 7. Skins personalizadas estilo Aurora (alternativa do dono)
+
+O dono apontou a alternativa certa de comparar: no Aurora, skin
+muda tudo sem recompilar a dash. Como funciona lá, e o que disso
+cabe no Salvia:
+
+### Como é no Aurora
+
+- Skin é um pacote **`.xzp`** em `Aurora/Skins/` (ex.
+  `Default.xzp`), escolhido no menu da própria dash, com
+  `skin.meta` (nome/autor/descrição/data — nome duplicado esconde
+  a skin) e `preview.dds` 256×144 para o seletor.
+- Dentro vão **cenas XUI compiladas `.xur`** — `Aurora_Skin.xur`
+  concentra quase tudo, mais cenas por tela (`Aurora_Main.xur`,
+  `Aurora_FileManager.xur`, detalhes, settings...) — imagens
+  `.png/.jpg/.dds`, fontes referenciadas e sons `.wav` (boot,
+  fundo/BGM, navegação, notificação).
+- XUI é o sistema de UI do XDK: árvore de elementos com posição,
+  tamanho, cor ARGB, fonte, imagem e **animações por keyframe**
+  declaradas na cena. Por isso skin de Aurora muda layout de
+  verdade — posição da capa, grade, toolbar, tela de detalhes,
+  ícones, cores de botão, animação de entrada — e não só cor:
+  a dash é um motor que interpreta a cena; a skin é o desenho.
+- Criar skin exige PC Windows: XZP Tool extrai/reempacota,
+  XuiTool do XDK + extensão `AuroraElements.xml` edita a cena
+  (`.xur` → `.xui` XML → exporta binário). Skin simples (fundo,
+  boot, música, preview) é só trocar ~8 arquivos; skin completa
+  é trabalho de designer no editor de cenas.
+
+### O que o Salvia tem hoje (não é skin)
+
+- **Nenhum sistema de skins/temas**: busca por `skin` no `src/`
+  não encontra nada do tipo. Cores são constantes no código,
+  fonte Arimo embutida no binário, layout fixo nos objetos de UI.
+- O que já é substituível sem recompilar: fundo animado HLSL
+  (`animBG`, shaders embutidos em `src/video/HLSLBackground.h`),
+  música de fundo (`musicEnabled/musicFile/musicVolume` no
+  `salvia.cfg`), idioma (`assets/i18n/`), shaders de vídeo
+  (`assets/shaders/`). É personalização de fundo/som, não de
+  interface: botão, lista e foco continuam os mesmos.
+
+### Desenho de skins para o Salvia (no fork)
+
+Não copiar o XUI (é do XDK e o Salvia desenha em SDL): copiar a
+**ideia** — desenho fora do binário, em pasta editável:
+
+```
+skins/<nome>/
+  skin.ini        nome, autor, descrição, versão
+  preview.png     para o seletor
+  cores.ini       fundo, painel, texto, foco, destaque, borda
+  layout.ini      margens, altura da linha, raio do cartão,
+                  tamanho da capa, posição da lista/detalhe
+  fonte.ttf       opcional (senão Arimo embutida)
+  icones/         PNG por ação/sistema (Fluent nosso de fábrica)
+  fundo.jpg       ou fundo por sistema em fundos/<sistema>.jpg
+  sons/           mover/confirmar/voltar .wav opcionais
+```
+
+- Motor: loader de skin no frontend lê `skins/` na abertura,
+  seletor no menu de configuração grava `skin=<nome>` no
+  `salvia.cfg`; `Constant::colors` e as medidas do `listmenu`
+  passam a vir da skin com fallback para os valores atuais —
+  skin quebrada cai no padrão, nunca tela preta.
+- **Skin padrão moderna nossa** ("Series"): fundo escuro,
+  cartões com raio e foco animado, ícones Fluent, capa grande
+  no detalhe. Ela nasce como pasta, não como código: ajustar
+  visual vira editar PNG/ini e copiar por FTP, sem build.
+- Limite honesto vs Aurora: layout continua sendo o que o código
+  desenha (lista, detalhe, overlay) — skin muda cor, medida,
+  fonte, ícone, fundo e som dentro desse desenho; não inventa
+  tela nova nem move elemento para onde o código não prevê.
+  Tela de detalhes e busca continuam sendo código (fase 3).
+
+### Custo comparado
+
+| Rota | Custo inicial | Custo de mudar visual depois | Quem pode criar |
+|---|---|---|---|
+| Assets substituíveis hoje (fundo/música) | zero | trocar arquivo | dono, já |
+| Tema fixo no fork (visual no código) | fase 2 do §5 | recompilar + relinkar ~35 cores | só nós |
+| **Skin engine no fork + skin padrão** | fase 2 + loader/seletor/fallback (dias a mais) | **editar pasta, sem build** | dono e comunidade |
+
+**Veredito:** skin engine é a forma certa de gastar o fork. O
+custo extra sobre o tema fixo é pequeno (loader de ini/PNG que o
+SDL_image já carrega, seletor, fallback) e o retorno é o modelo
+Aurora inteiro: visual evolui sem recompilar, comunidade cria
+skin sem tocar em código, e upstream tem motivo para aceitar —
+"suporte a skins" é feature, não gosto pessoal. Entra na
+**fase 2**, junto do visual novo, já nascendo como skin padrão
+em pasta; busca/detalhes seguem na fase 3. Sem fork, skin não
+existe: hoje só fundo e música são trocáveis.
