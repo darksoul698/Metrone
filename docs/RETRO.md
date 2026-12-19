@@ -249,6 +249,18 @@ faixa de capa para ocultar — a arte dele é `assets/<emu>/box2d/`.
 
 Amostras p/ aprovação: `dist/amostras-capas/` (PNG + .bin).
 
+Logo original na faixa: `--salvia-assets <pasta assets do Salvia
+no PC>` (gerador e enriquecedor; ex. `F:/Apps/Salvia360/assets`)
+lê `assets/<sistema>/title.png` da instalação do dono — os logos
+das abas dele (Mega Drive, Master System, Nintendo 64, Super
+Nintendo, NES, PlayStation...) — e assenta centralizado na faixa
+preta quadriculada (Master System claro TecToy), sem deformar,
+transparência/fundo branco tratados. Somente leitura: logo nunca
+é copiado para o repo; sem logo, fallback é o nome em texto. Na
+aba Retro o cabeçalho da fileira usa o mesmo `title.png`
+localizado (`titlePath`), mas desenhar depende do decoder PNG
+ainda pendente — até lá, nome em texto.
+
 ## Config (`config.ini`)
 
 ```

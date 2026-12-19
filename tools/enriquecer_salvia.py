@@ -327,7 +327,8 @@ def edit_kv_file(path, updates):
     return new != old
 
 
-def apply_queue(fila, roms, out, titleids, com_faixa=True):
+def apply_queue(fila, roms, out, titleids, com_faixa=True,
+                salvia_assets=None):
     """Grava itens aprovados: arte Series360, descricao, .opt.
 
     titleids: tabela do gerador {sistema/nome: HEX} p/ nomear arte.
@@ -356,9 +357,11 @@ def apply_queue(fila, roms, out, titleids, com_faixa=True):
                             from PIL import Image
                             art = Image.open(it[kind])
                         import capa_faixa
+                        logo = capa_faixa.find_logo(
+                            salvia_assets, game["system"])
                         img = capa_faixa.compose_capa(
                             game["system"], game["display"],
-                            game["clean"], art, com_faixa)
+                            game["clean"], art, com_faixa, logo=logo)
                     elif it[kind]:
                         from PIL import Image
                         img = Image.open(it[kind])
@@ -410,6 +413,10 @@ def main(argv=None):
     ap.add_argument("--salvia-cfg", help="salvia.cfg p/ editar com --cfg")
     ap.add_argument("--cfg", action="append", default=[],
                     help="chave=valor p/ salvia.cfg (repetivel, backup .bak)")
+    ap.add_argument("--salvia-assets",
+                    help="pasta assets/ do Salvia no PC (ex. "
+                         "F:/Apps/Salvia360/assets): logo original "
+                         "do console na faixa da capa")
     ap.add_argument("--sem-faixa", action="store_true",
                     help="capa sem faixa embutida (padrao: com faixa)")
     args = ap.parse_args(argv)
@@ -432,7 +439,8 @@ def main(argv=None):
         titleids = json.loads(Path(args.titleids).read_text()) \
             if args.titleids and Path(args.titleids).exists() else {}
         for line in apply_queue(fila, args.roms, out, titleids,
-                                com_faixa=not args.sem_faixa):
+                                com_faixa=not args.sem_faixa,
+                                salvia_assets=args.salvia_assets):
             print(" ", line)
         print(f"{sum(1 for i in fila if i.get('aprovado'))} aprovado(s) aplicado(s)")
         return 0

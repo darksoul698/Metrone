@@ -5,7 +5,10 @@ A capa sai no formato que a dash usa: Series360 S3DV 424x600
 (tools/s3art.py), nome do arquivo = TitleID do stub. A faixa vai
 desenhada na propria arte -- faixa preta com grade quadriculada fina
 (estilo caixa original Sega), apenas o nome do console em branco,
-sem slogan e sem logo oficial; a cor da grade varia por sistema
+sem slogan; com --salvia-assets, o logo original do console
+(title.png dos assets do Salvia do dono, lido de la e nunca
+copiado p/ o repo) entra centralizado na faixa, sem deformar.
+Sem logo, fallback e o nome em texto. A cor da grade varia
 para identificar de longe. Entao a faixa lateral do Series360 pode
 ficar oculta (config.ini faixa=0, global) sem duplicar: a nossa ja
 vai pronta na capa.
@@ -148,7 +151,91 @@ def _procedural_body(clean, system, w, h):
     return img
 
 
-def compose_capa(system, display, clean, art=None, com_faixa=True):
+# Pasta do sistema nos assets do Salvia pode usar outro nome que a
+# pasta de ROMs; tentamos o sistema e os apelidos conhecidos.
+LOGO_ALIASES = {
+    "genesis": ["genesis", "megadrive", "mega-drive", "md"],
+    "megadrive": ["megadrive", "genesis", "mega-drive", "md"],
+    "sms": ["sms", "mastersystem", "master-system", "sega-master-system"],
+    "snes": ["snes", "super-nintendo", "supernintendo"],
+    "nes": ["nes", "nintendo", "famicom"],
+    "n64": ["n64", "nintendo64", "nintendo-64"],
+    "psx": ["psx", "ps1", "playstation", "psone"],
+    "ps1": ["ps1", "psx", "playstation", "psone"],
+    "gb": ["gb", "gameboy", "game-boy"],
+    "gba": ["gba", "gameboyadvance", "game-boy-advance"],
+    "gg": ["gg", "gamegear", "game-gear"],
+    "megacd": ["megacd", "segacd", "sega-cd", "mega-cd"],
+    "pce": ["pce", "pcengine", "pc-engine", "tg16"],
+    "arcade": ["arcade", "fbneo", "mame"],
+    "fbneo": ["fbneo", "arcade", "mame"],
+    "mame2003": ["mame2003", "mame", "arcade"],
+}
+
+
+def find_logo(salvia_assets, system):
+    """title.png do sistema nos assets do Salvia do dono, ou None.
+
+    salvia_assets e a pasta assets/ da instalacao dele (no PC, ex.
+    F:/Apps/Salvia360/assets). Somente leitura: o logo nunca e
+    copiado p/ o repo, so assentado na capa gerada p/ ele.
+    """
+    if not salvia_assets:
+        return None
+    base = Path(salvia_assets)
+    if not base.is_dir():
+        return None
+    syskey = (system or "").lower()
+    for name in LOGO_ALIASES.get(syskey, [syskey]):
+        for cand in (base / name / "title.png",
+                     base / name / "title_bkg" / "title.png"):
+            if cand.is_file():
+                return cand
+    # Pasta ja e a do sistema (assets/<emu>/)?
+    direct = base / "title.png"
+    return direct if direct.is_file() else None
+
+
+def _logo_on_band(logo, w, band, fundo):
+    """Logo escalado sem deformar p/ caber na faixa, ou None.
+
+    Transparencia assenta direto; fundo branco/claro vira
+    transparencia (logos das fotos sao brancos s/ fundo escuro);
+    fundo escuro opaco ganha placa do proprio fundo, sem halo.
+    """
+    from PIL import Image
+    try:
+        img = logo if hasattr(logo, "size") else Image.open(logo)
+        img = img.convert("RGBA")
+    except Exception:
+        return None
+    # Recorta margem transparente/branca p/ logo ocupar a faixa.
+    alpha = img.getchannel("A")
+    had_alpha = alpha.getextrema()[0] < 250
+    bbox = alpha.getbbox() if had_alpha else None
+    if bbox:
+        img = img.crop(bbox)
+    max_w, max_h = w - 32, band - 12
+    scale = min(max_w / img.width, max_h / img.height)
+    if scale <= 0:
+        return None
+    img = img.resize((max(1, round(img.width * scale)),
+                      max(1, round(img.height * scale))), Image.LANCZOS)
+    # Branco opaco -> transparente (assenta no preto quadriculado);
+    # na faixa clara do Master System o branco ja combina.
+    if sum(fundo) < 200 and not had_alpha:
+        px = img.load()
+        for yy in range(img.height):
+            for xx in range(img.width):
+                r, g, b, a = px[xx, yy]
+                if a > 0 and r > 235 and g > 235 and b > 235:
+                    px[xx, yy] = (r, g, b, 0)
+    return img
+
+
+
+def compose_capa(system, display, clean, art=None, com_faixa=True,
+                 logo=None):
     """Retorna PIL Image 424x600 pronta p/ s3art.capa_bin / PNG."""
     from PIL import Image, ImageDraw
     w, h = s3art.CAPA_W, s3art.CAPA_H
@@ -182,6 +269,16 @@ def compose_capa(system, display, clean, art=None, com_faixa=True):
     for y in range(0, band, passo):
         d.line([(0, y), (w, y)], fill=linha, width=1)
     d.rectangle([0, band - 3, w, band - 1], fill=cor if claro else grade)
+    if logo is not None:
+        lg = _logo_on_band(logo, w, band, fundo)
+        if lg is not None:
+            # Placa na cor do fundo atras do logo p/ grade nao brigar.
+            x = (w - lg.width) // 2
+            y = (band - lg.height) // 2
+            d.rectangle([x - 10, 4, x + lg.width + 10, band - 6],
+                        fill=fundo)
+            img.paste(lg, (x, y), lg)
+            return img
     text = nome.upper()
     font = _text_fit(d, text, w - 48, 36)
     # Placa na cor do fundo atras do nome p/ grade nao brigar.
@@ -192,9 +289,10 @@ def compose_capa(system, display, clean, art=None, com_faixa=True):
     return img
 
 
-def capa_bin_faixa(system, display, clean, art=None, com_faixa=True):
+def capa_bin_faixa(system, display, clean, art=None, com_faixa=True,
+                   logo=None):
     """Bytes S3DV 424x600 com faixa embutida (nome = TitleID.bin)."""
-    img = compose_capa(system, display, clean, art, com_faixa)
+    img = compose_capa(system, display, clean, art, com_faixa, logo)
     return s3art.pack(b"S3DV", img, s3art.CAPA_W, s3art.CAPA_H)
 
 

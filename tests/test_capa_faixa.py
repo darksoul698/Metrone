@@ -46,6 +46,53 @@ class TestCapaFaixa(unittest.TestCase):
         self.assertEqual(len(data), 127208)
 
 
+class TestLogoSalvia(unittest.TestCase):
+    def _assets(self, td, system="genesis"):
+        from PIL import Image, ImageDraw
+        d = Path(td) / system
+        d.mkdir(parents=True)
+        # Logo sintetico: branco s/ transparente, largo (sem deformar).
+        logo = Image.new("RGBA", (600, 100), (0, 0, 0, 0))
+        ImageDraw.Draw(logo).rectangle([50, 25, 550, 75],
+                                       fill=(255, 255, 255, 255))
+        logo.save(d / "title.png")
+        return td
+
+    def test_find_logo_e_fallback(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            self._assets(td)
+            self.assertTrue(str(capa_faixa.find_logo(td, "genesis"))
+                            .endswith("title.png"))
+            self.assertIsNone(capa_faixa.find_logo(td, "snes"))
+            self.assertIsNone(capa_faixa.find_logo(None, "genesis"))
+            self.assertIsNone(capa_faixa.find_logo("/nada", "genesis"))
+
+    def test_logo_centralizado_sem_deformar(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            self._assets(td)
+            logo = capa_faixa.find_logo(td, "genesis")
+            img = capa_faixa.compose_capa("genesis", "Mega Drive",
+                                          "Vectorman", logo=logo)
+            self.assertEqual(img.size, (424, 600))
+            # Centro da faixa = logo branco; canto segue faixa preta.
+            self.assertGreater(min(img.getpixel((212, 32))), 200)
+            self.assertLess(max(img.getpixel((6, 6))), 60)
+
+    def test_logo_fundo_branco_assenta_no_preto(self):
+        from PIL import Image, ImageDraw
+        logo = Image.new("RGB", (400, 80), (255, 255, 255))
+        ImageDraw.Draw(logo).rectangle([100, 20, 300, 60],
+                                       fill=(200, 0, 0))
+        img = capa_faixa.compose_capa("snes", "Super Nintendo",
+                                      "Jogo", logo=logo)
+        # Vermelho do logo no centro, sem placa branca ao redor.
+        r, g, b = img.getpixel((212, 32))
+        self.assertGreater(r, 150); self.assertLess(g, 80)
+        self.assertLess(max(img.getpixel((30, 32))), 60)
+
+
 class TestDownloadCache(unittest.TestCase):
     def test_baixa_cacheia_e_falha_vira_none(self):
         import tempfile, thumb_download

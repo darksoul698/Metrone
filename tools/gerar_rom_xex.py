@@ -281,7 +281,8 @@ def find_art(game, thumbs, kinds):
 AVISOS_ARTE = []  # download falhou -> procedural (nunca sem capa)
 
 
-def art_image(game, thumbs, kind, com_faixa=True, baixar=True):
+def art_image(game, thumbs, kind, com_faixa=True, baixar=True,
+              salvia_assets=None):
     """Capa 424x600 com faixa do console embutida (capa_faixa).
 
     Fluxo num passo so: arte local/cache -> download libretro-
@@ -302,8 +303,10 @@ def art_image(game, thumbs, kind, com_faixa=True, baixar=True):
                 "nao baixada -- procedural com faixa")
     if kind == "capa":
         art = Image.open(src) if src else None
+        logo = capa_faixa.find_logo(salvia_assets, game["system"])
         return capa_faixa.compose_capa(game["system"], game["display"],
-                                       game["clean"], art, com_faixa)
+                                       game["clean"], art, com_faixa,
+                                       logo=logo)
     if src:
         return Image.open(src)
     return s3art.procedural(game["clean"], game["display"],
@@ -387,7 +390,8 @@ def emit_series360(games_tids, args):
             dest.write_bytes(packer(art_image(
                 game, args.thumbs, kind,
                 com_faixa=not getattr(args, "sem_faixa", False),
-                baixar=not getattr(args, "sem_baixar", False))))
+                baixar=not getattr(args, "sem_baixar", False),
+                salvia_assets=getattr(args, "salvia_assets", None))))
     if args.dry_run:
         return
     root.mkdir(parents=True, exist_ok=True)
@@ -477,6 +481,11 @@ def main(argv=None):
                     help="uma colecao por sistema (padrao: Retrogames)")
     ap.add_argument("--force-art", action="store_true",
                     help="sobrescreve capa/fundo .bin existente")
+    ap.add_argument("--salvia-assets",
+                    help="pasta assets/ do Salvia no PC (ex. "
+                         "F:/Apps/Salvia360/assets): logo original "
+                         "do console (title.png) na faixa da capa, "
+                         "lido de la, nunca copiado")
     ap.add_argument("--sem-faixa", action="store_true",
                     help="capa sem faixa embutida (padrao: faixa do "
                          "console na capa; ocultar a do Series360 "
@@ -517,7 +526,9 @@ def main(argv=None):
         if not (dest / "capa.png").exists():
             art_image(game, args.thumbs, "capa",
                       com_faixa=not args.sem_faixa,
-                      baixar=not args.sem_baixar).save(dest / "capa.png")
+                      baixar=not args.sem_baixar,
+                      salvia_assets=args.salvia_assets).save(
+                          dest / "capa.png")
     if args.series360 or args.series360_dir:
         emit_series360(games_tids, args)
     if not args.dry_run:
