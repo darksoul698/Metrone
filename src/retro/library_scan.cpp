@@ -319,24 +319,28 @@ static bool isJunkRom(const std::string& name){
   for(const char* j:junk) if(e==j) return true;
   return false;
 }
-static bool acceptsRom(const RetroSystem* rs,
-                       const std::string& name){
-  std::string e=fileExtension(name);
-  if(rs) return retroAccepts(*rs,e);
-  // Sistema fora da tabela: extensoes comuns de ROM/disco.
-  static const char* exts[]={"zip","7z","iso","chd","cue","bin",
-    "rom","img","m3u","pbp","wad","pak","d64","adf","sfc","smc",
-    "nes","md","smd","gb","gbc","gba","n64","z64","pce","sms",
-    "gg","lnx","ws","wsc","ngp","ngc","a26","dsk","tap","tzx"};
-  for(const char* x:exts) if(e==x) return true;
-  return false;
+// Extensao NAO filtra: arquivo na pasta do sistema que nao e
+// BIOS/lixo/auxiliar conhecido e jogo (.SMD maiusculo, .smc,
+// .nes, formato fora da tabela...). Bug 2026-12-19: so a pasta
+// arcade (ZIP) apareceu na biblioteca do dono.
+static bool acceptsRom(const RetroSystem*,const std::string&){
+  return true;
 }
+struct ScanStats{
+  int seen=0,accepted=0,junk=0,dup=0,listFail=0;
+};
 static void scanRomDir(IStateFiles& files,const std::string& dir,
                        const RetroSystem* rs,
                        const std::string& systemId,int depth,
-                       GameList& out,std::set<std::string>& seen){
+                       GameList& out,std::set<std::string>& seen,
+                       ScanStats& st){
   std::vector<StateDirEntry> entries;
-  if(!listAlias(files,dir,entries)) return;
+  if(!listAlias(files,dir,entries)){
+    st.listFail++;
+    std::printf("metrone: biblioteca %s: nao listou %s\n",
+                systemId.c_str(),dir.c_str());
+    return;
+  }
   std::set<std::string> cueStems;
   for(const auto& e:entries)
     if(!e.isDir&&fileExtension(e.name)=="cue")
@@ -349,12 +353,21 @@ static void scanRomDir(IStateFiles& files,const std::string& dir,
     std::string path=joinWin(dir,e.name);
     if(e.isDir){
       if(depth<1) scanRomDir(files,path,rs,systemId,depth+1,out,
-                             seen);
+                             seen,st);
       continue;
     }
-    if(isJunkRom(e.name)||!acceptsRom(rs,e.name)) continue;
+    st.seen++;
+    if(isJunkRom(e.name)||!acceptsRom(rs,e.name)){
+      st.junk++;
+      std::printf("metrone: biblioteca %s: rejeitado %s "
+                  "(lixo/bios/auxiliar)\n",
+                  systemId.c_str(),e.name.c_str());
+      continue;
+    }
     if(fileExtension(e.name)=="bin"&&
-       cueStems.count(lower(fileStem(e.name)))) continue;
+       cueStems.count(lower(fileStem(e.name)))){
+      st.dup++; continue;
+    }
     Game g;
     g.name=cleanRomTitle(e.name);
     g.path=path;
@@ -362,7 +375,8 @@ static void scanRomDir(IStateFiles& files,const std::string& dir,
     g.systemId=systemId;
     g.titleId=retroTitleId(systemId,g.name);
     g.sizeBytes=e.sizeBytes;
-    if(!seen.insert(gameKey(g)).second) continue;
+    if(!seen.insert(gameKey(g)).second){ st.dup++; continue; }
+    st.accepted++;
     out.push_back(g);
   }
 }
@@ -438,38 +452,86 @@ RetroLibraryLoadResult loadRetroLibrary(
   }
   r.scanned=true;
   std::vector<SalviaEmuConfig> emus=loadSalviaEmuConfigs(files,cfg);
-  std::set<std::string> covered;
+  std::printf("metrone: biblioteca: %u aba(s) no salvia.cfg\n",
+              (unsigned)emus.size());
+  // rom_directory real pode vir game:\roms\<sistema> (game: e a
+  // pasta do Salvia, nao a nossa), relativo ou entre aspas.
+  auto resolveDir=[&](std::string dir)->std::string{
+    dir=trim(dir);
+    if(dir.size()>=2&&dir.front()=='"'&&dir.back()=='"')
+      dir=trim(dir.substr(1,dir.size()-2));
+    if(dir.empty()) return dir;
+    std::string low=lower(dir);
+    if(low.rfind("game:",0)==0){
+      std::string rest=dir.substr(5);
+      size_t a=rest.find_first_not_of("/\\");
+      return joinWin(cfg.retroCoresDir,
+                     a==std::string::npos?"":rest.substr(a));
+    }
+    if(dir.find(':')==std::string::npos)
+      return joinWin(cfg.retroCoresDir,dir);
+    return dir;
+  };
+  std::map<std::string,size_t> byId;
+  std::map<std::string,std::set<std::string>> seenById;
+  auto systemIndex=[&](const std::string& id,
+                       const RetroSystem* rs)->size_t{
+    auto it=byId.find(id);
+    if(it!=byId.end()) return it->second;
+    r.systems.push_back(makeSystem(id,rs));
+    byId[id]=r.systems.size()-1;
+    return r.systems.size()-1;
+  };
+  auto scanInto=[&](size_t idx,const RetroSystem* rs,
+                    const std::string& id,
+                    const std::vector<std::string>& dirs){
+    ScanStats st;
+    std::set<std::string> done;
+    for(const std::string& raw:dirs){
+      std::string dir=resolveDir(raw);
+      if(dir.empty()) continue;
+      std::string key=lower(devicePathToAuroraAlias(dir));
+      for(char& c:key) if(c=='/') c='\\';
+      if(!done.insert(key).second) continue;
+      scanRomDir(files,dir,rs,id,0,r.systems[idx].games,
+                 seenById[id],st);
+      std::printf("metrone: biblioteca %s: pasta %s vistos=%d "
+                  "aceitos=%d rejeitados=%d (lixo=%d dup=%d "
+                  "sem-listar=%d) total=%u\n",
+                  id.c_str(),dir.c_str(),st.seen,st.accepted,
+                  st.junk+st.dup,st.junk,st.dup,st.listFail,
+                  (unsigned)r.systems[idx].games.size());
+    }
+  };
   for(const SalviaEmuConfig& emu:emus){
     const RetroSystem* rs=findRetroSystem(emu.internalName);
     if(!rs) rs=findRetroSystem(emu.system);
     if(!rs&&!emu.romDirectory.empty())
       rs=findRetroSystem(lastComponent(emu.romDirectory));
     std::string id=rs?rs->id:lower(emu.internalName);
-    if(id.empty()||covered.count(id)) continue;
-    covered.insert(id);
-    RetroTabSystem sys=makeSystem(id,rs);
-    std::string dir=emu.romDirectory;
-    if(dir.empty())
-      dir=joinWin(joinWin(cfg.retroCoresDir,"roms"),
-                  rs?rs->romFolder:emu.internalName);
-    else if(dir.find(':')==std::string::npos)
-      dir=joinWin(cfg.retroCoresDir,dir);
-    std::set<std::string> seen;
-    scanRomDir(files,dir,rs,id,0,sys.games,seen);
-    std::printf("metrone: biblioteca %s: %u jogo(s) em %s\n",
-                id.c_str(),(unsigned)sys.games.size(),dir.c_str());
-    r.systems.push_back(sys);
+    if(id.empty()) continue;
+    std::printf("metrone: biblioteca aba %s sistema=%s "
+                "rom_directory=%s\n",emu.internalName.c_str(),
+                id.c_str(),emu.romDirectory.c_str());
+    size_t idx=systemIndex(id,rs);
+    std::vector<std::string> dirs{emu.romDirectory};
+    if(rs) dirs.push_back(joinWin(joinWin(cfg.retroCoresDir,
+                                          "roms"),rs->romFolder));
+    dirs.push_back(joinWin(joinWin(cfg.retroCoresDir,"roms"),
+                           emu.internalName));
+    if(!emu.romDirectory.empty())
+      dirs.push_back(joinWin(joinWin(cfg.retroCoresDir,"roms"),
+                             lastComponent(emu.romDirectory)));
+    scanInto(idx,rs,id,dirs);
   }
-  // Reserva: pastas roms\<sistema> da tabela que nenhuma aba
-  // cobriu (salvia.cfg ausente/incompleto nao esconde jogo).
+  // Reserva SEMPRE: pasta roms\<sistema> da tabela entra mesmo
+  // se a aba existia mas apontava p/ outro lugar (bug 2026-12-19:
+  // so arcade apareceu). Dedupe por caminho segura repeticao.
   for(const RetroSystem& rs:retroSystems()){
-    if(covered.count(rs.id)) continue;
-    RetroTabSystem sys=makeSystem(rs.id,&rs);
-    std::string dir=joinWin(joinWin(cfg.retroCoresDir,"roms"),
-                            rs.romFolder);
-    std::set<std::string> seen;
-    scanRomDir(files,dir,&rs,rs.id,0,sys.games,seen);
-    if(!sys.games.empty()) r.systems.push_back(sys);
+    size_t idx=systemIndex(rs.id,&rs);
+    scanInto(idx,&rs,rs.id,
+             {joinWin(joinWin(cfg.retroCoresDir,"roms"),
+                      rs.romFolder)});
   }
   mergeComplement(r.systems,complement);
   // Nomes/assets/selos da instalacao do Salvia (somente leitura).

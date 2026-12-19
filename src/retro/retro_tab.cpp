@@ -70,7 +70,10 @@ static std::map<std::string,std::string> parseKv(
     if(line.empty()||line[0]=='#'||line[0]==';') continue;
     size_t eq=line.find('=');
     if(eq==std::string::npos) continue;
-    kv[lower2(trim2(line.substr(0,eq)))]=trim2(line.substr(eq+1));
+    std::string v=trim2(line.substr(eq+1));
+    if(v.size()>=2&&v.front()=='"'&&v.back()=='"')
+      v=trim2(v.substr(1,v.size()-2));
+    kv[lower2(trim2(line.substr(0,eq)))]=v;
   }
   return kv;
 }
@@ -80,7 +83,9 @@ std::vector<std::string> parseSalviaEmulatorList(
   auto kv=parseKv(salviaCfgText);
   auto it=kv.find("emulators");
   if(it==kv.end()) return out;
-  std::stringstream ss(it->second); std::string tok;
+  std::string list=it->second;
+  for(char& c:list) if(c==','||c==';') c=' ';
+  std::stringstream ss(list); std::string tok;
   while(ss>>tok) out.push_back(tok);
   return out;
 }

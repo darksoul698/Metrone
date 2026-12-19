@@ -503,10 +503,10 @@ int main(){
   CHECK(coverSms.px[(7*424+7)*4]>200);  // faixa clara TecToy
   // Arte horizontal (caixa SNES 800x400): inteira pela largura,
   // bordas sem corte, resto fundo desfocado/escurecido dela.
-  RgbaImage wide; wide.w=800; wide.h=400;
-  wide.px.assign(800*400*4,255);
+  RgbaImage wideArt; wideArt.w=800; wideArt.h=400;
+  wideArt.px.assign(800*400*4,255);
   for(int y=0;y<400;y++) for(int x=0;x<800;x++){
-    uint8_t* p=&wide.px[((size_t)y*800+x)*4];
+    uint8_t* p=&wideArt.px[((size_t)y*800+x)*4];
     if(x<40){ p[0]=255; p[1]=0; p[2]=0; }
     else if(x>=760){ p[0]=0; p[1]=0; p[2]=255; }
     else if(x>=380&&x<420&&y>=180&&y<220){
@@ -516,7 +516,7 @@ int main(){
   }
   RgbaImage coverSnes=composeRetroCover(
       "snes","Super Nintendo","Jogo Horizontal",
-      RgbaImage(),wide);
+      RgbaImage(),wideArt);
   CHECK(coverSnes.w==424&&coverSnes.h==600);
   auto pxAt=[&](int x,int y)->const uint8_t*{
     return &coverSnes.px[((size_t)y*424+x)*4]; };
@@ -692,6 +692,70 @@ int main(){
     CHECK(refreshed.scanned&&refreshed.gameCount==5);
     CHECK(refreshed.added==1&&refreshed.removed==0);
     CHECK(refreshed.message.find("+1 novos")!=std::string::npos);
+  }
+  // Regressao 2026-12-19: so arcade (ZIP) aparecia. rom_directory
+  // game:\ (pasta do Salvia), lista com virgulas, .SMD maiusculo,
+  // .smc/.nes e extensao fora da tabela tem que listar.
+  {
+    struct Fake2 : IStateFiles {
+      std::map<std::string,std::string> f;
+      std::map<std::string,std::vector<StateDirEntry>> dirs;
+      bool readText(const std::string& p,std::string& o) override {
+        auto it=f.find(p); if(it==f.end()) return false;
+        o=it->second; return true; }
+      bool writeText(const std::string& p,
+                     const std::string& v) override {
+        f[p]=v; return true; }
+      bool exists(const std::string& p) override {
+        return f.count(p)>0; }
+      bool ensureDir(const std::string&) override { return true; }
+      bool listDir(const std::string& p,
+                   std::vector<StateDirEntry>& o) override {
+        auto it=dirs.find(p); if(it==dirs.end()) return false;
+        o=it->second; return true; }
+    } fake;
+    const std::string dev="\\Device\\Harddisk0\\Partition1";
+    const std::string base=dev+"\\Apps\\Salvia360";
+    fake.f[base+"\\salvia.cfg"]=
+        "emulators=arcade,genesis,snes,nes\n";
+    fake.f[base+"\\config\\arcade.cfg"]=
+        "name=Arcade\nexecutable=mame-2003-plus.xex\n"
+        "rom_directory=game:\\roms\\arcade\n";
+    fake.f[base+"\\config\\genesis.cfg"]=
+        "name=Megadrive\nexecutable=Genesis-Plus-GX.xex\n"
+        "rom_directory=game:\\roms\\Genesis\n";
+    fake.f[base+"\\config\\snes.cfg"]=
+        "name=Super Nintendo\nexecutable=Snes9x.xex\n"
+        "rom_directory=\"game:\\roms\\snes\"\n";
+    fake.f[base+"\\config\\nes.cfg"]=
+        "name=NES\nexecutable=Nestopia.xex\n"
+        "rom_directory=roms\\nes\n";
+    fake.dirs[base+"\\roms\\arcade"]={
+        {"1942.zip",false,100},{"galaga.zip",false,100}};
+    fake.dirs[base+"\\roms\\Genesis"]={
+        {"Vectorman.SMD",false,100},
+        {"Sonic & Knuckles (World).md",false,100},
+        {"Jogo Estranho.xyz",false,100},
+        {"[BIOS] Mega Drive.bin",false,10},
+        {"leiame.txt",false,10}};
+    fake.dirs[base+"\\roms\\snes"]={
+        {"Super Mario RPG (USA).smc",false,100},
+        {"Super Mario RPG BR - V.1.0.ips",false,10}};
+    fake.dirs[base+"\\roms\\nes"]={
+        {"Super Mario Bros. (World).nes",false,100}};
+    Config cfg2; Paths paths2;
+    auto load2=loadRetroLibrary(fake,cfg2,paths2,{},{},true);
+    CHECK(load2.systemCount==4);
+    CHECK(load2.gameCount==7);  // 2 arcade+3 genesis+1 snes+1 nes
+    bool vect=false,xyz=false,smrpg=false,smb=false;
+    for(const auto& sys:load2.systems)
+      for(const auto& g:sys.games){
+        if(g.name=="Vectorman") vect=true;
+        if(g.name=="Jogo Estranho") xyz=true;
+        if(g.name.rfind("Super Mario RPG",0)==0) smrpg=true;
+        if(g.name.rfind("Super Mario Bros",0)==0) smb=true;
+      }
+    CHECK(vect&&xyz&&smrpg&&smb);
   }
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("testes retro OK\n");
