@@ -290,3 +290,87 @@ skin sem tocar em código, e upstream tem motivo para aceitar —
 **fase 2**, junto do visual novo, já nascendo como skin padrão
 em pasta; busca/detalhes seguem na fase 3. Sem fork, skin não
 existe: hoje só fundo e música são trocáveis.
+
+## 8. Downloads e gerador de .xex dentro do menu (pedido do dono)
+
+O dono completou o desenho: no Salvia modificado entram também
+os **downloads** — capas, descrições e patches de tradução via
+libretro, **nunca ROM** — e o **gerador de .xex por ROM dentro do
+próprio menu**. Onde cada função mora e quanto custa:
+
+### Rede: reaproveitar a pilha dele, não a nossa
+
+O Salvia já baixa hoje: cheats da libretro-database, BIOS/SBI,
+arte/descrição do ScreenScraper, guias do GameFAQs e badges do
+RetroAchievements — tudo sobre **curl + wolfSSL** linkados em cada
+core (`libs/`), com fila de download segura
+(`src/http/safedownloadqueue.h`). Dentro do fork, portanto,
+**não entra BearSSL nosso**: a busca libretro é um cliente novo
+sobre a pilha que já funciona no console dele. BearSSL+sockets
+continua sendo o caminho do Metrone/OTA, onde não há pilha
+pronta. Cuidados herdados: credencial de dev do ScreenScraper
+embutida (`dev_credentials.h`) não se redistribui num fork —
+trocar pela nossa ou pela conta do dono; rate limit e cache
+valem igual (biblioteca grande = lote lento, não rajada).
+
+### Downloads: o que entra, de onde, com aprovação
+
+| Item | Fonte | Casamento | Grava onde |
+|---|---|---|---|
+| Capa/snap/title | libretro-thumbnails (URL estática) | nome No-Intro via identificação por conteúdo | arte ao lado da ROM / cache do Salvia |
+| Descrição/metadados | libretro-database (DAT + `metadat/`) | CRC/serial | banco/cache local da biblioteca |
+| Patch de tradução | catálogo local + fonte do grupo (romhacking etc.) | **CRC obrigatório**, selo PT-BR | pasta de patch do core (FBNeo) ou cópia local aprovada |
+| Cheats/BIOS/arte SS | já existe no Salvia | — | onde já grava hoje |
+
+Fluxo no menu: jogo em foco → "Buscar capa/descrição/tradução"
+(item avulso) ou tela de biblioteca → "Enriquecer" (lote). Toda
+gravação passa por **fila de aprovação** — mostra o que achou,
+de onde veio e o que vai gravar; nada sobrescreve arte/patch
+existente sem o dono confirmar, igual ao enriquecedor do PC
+(`docs/SALVIA-CONFIG-XEX.md`). Identificação pelo conteúdo
+(header+CRC) é pré-requisito do casamento, não enfeite: capa e
+tradução erradas são piores que nenhuma.
+
+### Gerador de .xex por ROM no menu
+
+- **Onde mora:** no frontend, logo em **todos os cores** — o
+  menu de qualquer sistema ganha "Gerar executável" no jogo em
+  foco e "Gerar para a biblioteca" na tela de lista. Não é
+  função do `default.xex` sozinho; como o frontend é o mesmo
+  código linkado em cada core, implementa uma vez e relinka tudo
+  (o custo já contado no §2).
+- **Como gera:** mesmo formato do nosso gerador atual — pasta
+  `Retro/<Sistema>/<Nome do jogo>/` com `default.xex` (stub
+  nosso, template embutido como recurso do fork ou arquivo ao
+  lado em `assets/`), `rom.txt` com runner/ROM/opções do Modal Y
+  e **TitleID único remendado no console** com digest
+  recalculado (já provado no Salvia Config, ação X).
+  Idempotente: não sobrescreve `rom.txt` editado, TitleID gravado
+  não muda ao regenerar, fila com aprovação no lote.
+- **Licença:** o stub é código nosso (xsdk), não do Salvia;
+  embutir o binário dele como recurso num fork AGPL exige
+  publicar também a fonte do stub — que já é pública no repo do
+  Metrone. Sem mistura de código: o fork só copia o arquivo.
+- **Retorno ao gerar:** gerar não lança nada; o atalho gerado
+  abre solto em qualquer dash pelo contrato `autoboot.ini` +
+  launch data já fechado (`docs/RETRO.md`).
+
+### Ordem de fases revisada (skin, busca, downloads, gerador)
+
+| Fase | Entrega | Custo extra |
+|---|---|---|
+| 0 | Compilar sem modificação e rodar | portão: XDK no Windows do dono |
+| 1 | Tema sem recompilar (fundo/música) | horas, só assets |
+| 2 | **Skin engine + skin padrão moderna** (cores/layout/fonte/ícones em pasta) | dias; loader+seletor+fallback |
+| 3 | Tela de detalhes + **busca/downloads libretro** (capa/descrição/tradução, fila de aprovação) | dias; cliente novo sobre curl/wolfSSL dele |
+| 4 | **Gerador de .xex no menu** (avulso + lote, TitleID no console) | dias; reusa formato/stub já prontos |
+| 5 | Release do fork: relink ~35 cores, fonte AGPL publicado | build completo + teste por sistema |
+
+Custo de manutenção que fica: a cada atualização do Salvia,
+merge do fork (skin engine + busca + gerador são arquivos
+novos/pontos de toque pequenos — desenhar para encostar pouco no
+código dele) e relink de todos os cores. Se upstream aceitar
+skins e busca libretro como PR, esse custo some e o fork vira
+contribuição; gerador de atalho é o item mais "nosso" e o menos
+provável de entrar upstream — ele pode viver só no fork ou
+continuar no config externo, sem prejuízo.
