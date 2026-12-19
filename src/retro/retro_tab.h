@@ -71,10 +71,21 @@ std::string salviaSnapPath(const std::string& assetsDir,
 std::string retroRomFolder(const std::string& systemId);
 std::vector<RetroTabSystem> parseRetroLibrary(const std::string& text,
                                               const Config& cfg);
+// Pasta de saida retro: UM componente por nivel, nunca o display
+// cru. Sistema = primeiro segmento antes de '/' ou '\' com trim
+// ("Megadrive / Genesis" -> "Megadrive"; sem barra, mantem e so
+// sanitiza). Jogo = nome sanitizado p/ FATX (sem \ / : * ? " < > |
+// nem controle, espacos colapsados, sem ponto/espaco no fim).
+// Display/nome completos seguem na tela, capa e rom.txt; so o
+// componente de pasta muda (barra crua aninhava um nivel a mais:
+// Games\Retro\Megadrive \ Genesis\<Jogo>).
+std::string retroSystemFolderName(const std::string& display);
+std::string retroGameFolderName(const std::string& name);
 // X na aba: executavel solto do jogo focado, mesmo formato do
-// Salvia Config/gerador PC: <retro_saida>\<Display>\<Nome>\
-// default.xex (copia do stub template, TitleID remendado) +
-// rom.txt. Idempotente: nao sobrescreve o que ja existe.
+// Salvia Config/gerador PC: <retro_saida>\<Sistema limpo>\
+// <Jogo sanitizado>\default.xex (copia do stub template, TitleID
+// remendado) + rom.txt. Idempotente: nao sobrescreve o que ja
+// existe.
 std::uint32_t retroTitleId(const std::string& systemId,
                            const std::string& name);
 bool patchXexTitleId(std::vector<std::uint8_t>& xex,

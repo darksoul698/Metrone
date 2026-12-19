@@ -312,11 +312,55 @@ static int generate_cover(const struct Game* g,const char* dir,
   metrone_cover_free(bin); metrone_cover_free(cover);
   return ok;
 }
+// Pasta de saida: UM componente por nivel, mesma regra do
+// Metrone/gerador PC. Sistema = primeiro segmento antes de '/'
+// ou '\' com trim ("Megadrive / Genesis" -> "Megadrive"; barra
+// crua aninhava Retro\Megadrive \ Genesis\<Jogo>). Jogo
+// sanitizado p/ FATX; display/nome completos seguem na tela,
+// capa e rom.txt.
+static void sanitize_folder(char* out,size_t cap,const char* in,
+                            const char* fallback){
+  size_t n=0;
+  for(const unsigned char* p=(const unsigned char*)in;*p;p++){
+    unsigned char c=*p;
+    if(c<0x20||c==0x7F) c=' ';
+    else if(c=='\\'||c=='/'||c==':'||c=='*'||c=='?'||c=='"'||
+            c=='<'||c=='>'||c=='|') c='-';
+    if(c==' '&&(n==0||out[n-1]==' ')) continue;
+    if(n+1<cap) out[n++]=(char)c;
+  }
+  out[n]=0;
+  while(n&&(out[n-1]==' '||out[n-1]=='.')) out[--n]=0;
+  size_t a=0;
+  while(out[a]==' '||out[a]=='.') a++;
+  if(a) memmove(out,out+a,strlen(out+a)+1);
+  if(!out[0]) snprintf(out,cap,"%s",fallback);
+}
+static void system_folder(char* out,size_t cap,const char* display){
+  char seg[96];
+  const char* p=display;
+  for(;;){
+    const char* slash=p;
+    while(*slash&&*slash!='/'&&*slash!='\\') slash++;
+    size_t len=(size_t)(slash-p);
+    if(len>=sizeof seg) len=sizeof seg-1;
+    memcpy(seg,p,len); seg[len]=0;
+    char* s=seg; while(*s==' ') s++;
+    char* e=s+strlen(s);
+    while(e>s&&e[-1]==' ') *--e=0;
+    if(*s){ sanitize_folder(out,cap,s,"Retro"); return; }
+    if(!*slash){ snprintf(out,cap,"Retro"); return; }
+    p=slash+1;
+  }
+}
 // Gera um jogo. Retorna 1 gerado, 0 ja existia, -1 erro.
 static int generate_one(const struct Game* g,const uint8_t* stub,
                         size_t stub_size){
   char dir[512], xex_path[640], txt_path[640];
-  snprintf(dir,sizeof dir,"%s\\%s\\%s",cfg_retro,g->display,g->nome);
+  char sys_dir[96], game_dir[160];
+  system_folder(sys_dir,sizeof sys_dir,g->display);
+  sanitize_folder(game_dir,sizeof game_dir,g->nome,"Jogo");
+  snprintf(dir,sizeof dir,"%s\\%s\\%s",cfg_retro,sys_dir,game_dir);
   mkdirs(dir);
   snprintf(xex_path,sizeof xex_path,"%s\\default.xex",dir);
   snprintf(txt_path,sizeof txt_path,"%s\\rom.txt",dir);

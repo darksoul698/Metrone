@@ -5,6 +5,7 @@ const std::vector<SettingsItem>& settingsItems() {
     {"Aparencia", SettingsAction::Appearance},
     {"Grade e fileiras", SettingsAction::Layout},
     {"Fontes e faixas", SettingsAction::Assets},
+    {"Atualizar biblioteca", SettingsAction::RefreshLibrary},
     {"Rede", SettingsAction::Network},
     {"Configuracoes do console (original)",
      SettingsAction::ConsoleSettingsOriginal},

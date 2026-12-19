@@ -18,8 +18,10 @@ extern "C" {
 #define METRONE_COVER_W 424
 #define METRONE_COVER_H 600
 // Compoe a capa 424x600: faixa preta quadriculada (Master System
-// claro TecToy) com logo (ou nome em texto) + arte cover-topo ou
-// corpo procedural. logo/art podem ser NULL. Saida RGBA8 malloc.
+// claro TecToy) com logo (ou nome em texto) + arte (vertical:
+// cover-topo; horizontal tipo caixa SNES: inteira pela largura
+// sobre fundo desfocado/escurecido da propria arte, sem nome
+// sobre ela) ou corpo procedural. logo/art NULL ok. RGBA8 malloc.
 int metrone_cover_compose(const char* system,const char* display,
                           const char* game,
                           const uint8_t* logo,int logo_w,int logo_h,

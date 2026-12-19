@@ -12,7 +12,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_main.cpp \
   src/ui/shelf.cpp src/ui/cover.cpp src/ui/grid.cpp src/ui/wallpaper.cpp \
   src/ui/screens.cpp src/ui/library.cpp src/system/system_ui.cpp \
   src/system/settings_menu.cpp src/retro/systems.cpp \
-  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp src/paths/state.cpp src/app/app.cpp src/app/library_screen.cpp \
+  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp src/paths/state.cpp src/app/app.cpp src/app/library_screen.cpp src/app/library_refresh.cpp \
   -o /tmp/metrone_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_update.cpp \
   src/config/config.cpp src/config/layout.cpp \
@@ -30,7 +30,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_system.cpp \
   -o /tmp/metrone_system_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_retro.cpp \
   src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
-  src/retro/systems.cpp src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp \
+  src/retro/systems.cpp src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp \
   src/paths/state.cpp src/ui/screens.cpp src/ui/library.cpp src/ui/grid.cpp \
   src/system/settings_menu.cpp \
   -o /tmp/metrone_retro_tests
@@ -60,7 +60,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_paths.cpp \
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_net.cpp \
   src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
   src/net/http.cpp src/net/libretro.cpp src/retro/systems.cpp \
-  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp \
+  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp \
   src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp src/paths/state.cpp \
   src/ui/screens.cpp src/ui/library.cpp src/ui/grid.cpp \
   src/system/settings_menu.cpp \

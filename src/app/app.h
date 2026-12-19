@@ -11,6 +11,7 @@
 #include "system/system_ui.h"
 #include "retro/autoboot.h"
 #include "retro/cheats.h"
+#include "retro/library_scan.h"
 #include "retro/retro_tab.h"
 #include "net/http_factory.h"
 #include "net/libretro.h"
@@ -57,6 +58,12 @@ class App {
                                       const RetroTabSystem& sys);
   void openRetroModal(const Game& g,const char* origem);
   void otaFrame(bool xEdge,bool aEdge);  // Configuracoes: X/A
+  // Biblioteca automatica: indice na abertura, revarredura logo
+  // depois e comando em Configuracoes > Atualizar biblioteca.
+  void loadRetroLibraryInitial();
+  void refreshRetroLibrary(bool forceScan,bool announce);
+  void invalidateCoverTextures(const Game& before,
+                               const Game& after);
   std::unique_ptr<IHttpClient> http_;
   std::unique_ptr<OtaUpdater> ota_;
   std::string netStatus_;   // overlay de progresso/aviso curto
@@ -89,8 +96,10 @@ class App {
   std::string cheatPath_, cheatGameName_, cheatStatus_;
   StorageInfo storage_;
   RetroOptionsCache retroCache_;   // retro.cache (Modal Y)
-  std::vector<RetroTabSystem> retroTab_;  // biblioteca.txt (aba)
+  std::vector<RetroTabSystem> retroTab_;  // varredura Salvia+complemento
   std::string retroStatus_;        // aviso da aba (X gerou/falhou)
+  std::string libraryStatus_;      // resultado da atualizacao
+  int pendingLibraryRescan_=-1;    // frames ate revarrer (cache)
   bool retroModalOpen_=false;
   int retroModalField_=0;
   std::string retroModalRom_;

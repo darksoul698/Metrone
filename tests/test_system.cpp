@@ -10,18 +10,19 @@ static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FALHOU %s:%d %s\n", \
   __FILE__, __LINE__, #c); failures++; } } while (0)
 int main() {
-  // Menu tem os dois itens originais, rede continua no indice 3
+  // Menu tem Atualizar biblioteca e os dois itens originais
   const auto& items = settingsItems();
-  CHECK(items.size() == 6);
-  CHECK(items[3].action == SettingsAction::Network);
-  CHECK(items[4].label.find("original") != std::string::npos);
-  CHECK(items[5].action == SettingsAction::OriginalDashboard);
+  CHECK(items.size() == 7);
+  CHECK(items[3].action == SettingsAction::RefreshLibrary);
+  CHECK(items[4].action == SettingsAction::Network);
+  CHECK(items[5].label.find("original") != std::string::npos);
+  CHECK(items[6].action == SettingsAction::OriginalDashboard);
   // Roteamento: item certo chama a funcao certa do fake
   FakeSystemUi fake; SystemUiResult r;
-  CHECK(activateSettingsItem(4, fake, r) ==
+  CHECK(activateSettingsItem(5, fake, r) ==
         SettingsAction::ConsoleSettingsOriginal);
   CHECK(r == SystemUiResult::Ok);
-  CHECK(activateSettingsItem(5, fake, r) ==
+  CHECK(activateSettingsItem(6, fake, r) ==
         SettingsAction::OriginalDashboard);
   CHECK(fake.calls.size() == 2);
   CHECK(fake.calls[0] == "original-settings");
@@ -42,20 +43,20 @@ int main() {
   CHECK(stub.openOriginalDashboard() == SystemUiResult::Unsupported);
   // Navegacao: A no item original gera settingsActivate; rede abre
   // tela propria; foco nao passa do ultimo item
-  NavState nav; nav.screen = Screen::Settings; nav.settingsIndex = 4;
+  NavState nav; nav.screen = Screen::Settings; nav.settingsIndex = 5;
   PadState pad; pad.a = true;
   NavResult res = navigate(nav, pad, {1}, 1);
-  CHECK(res.settingsActivate == 4);
+  CHECK(res.settingsActivate == 5);
   CHECK(nav.screen == Screen::Settings);
-  nav.settingsIndex = 3;
+  nav.settingsIndex = 4;
   navigate(nav, PadState{}, {1}, 1);  // solta o A (borda nova)
   res = navigate(nav, pad, {1}, 1);
   CHECK(nav.screen == Screen::Network);
   CHECK(res.settingsActivate == -1);
-  nav.screen = Screen::Settings; nav.settingsIndex = 5;
+  nav.screen = Screen::Settings; nav.settingsIndex = 6;
   PadState down; down.down = true;
   navigate(nav, down, {1}, 1);
-  CHECK(nav.settingsIndex == 5);
+  CHECK(nav.settingsIndex == 6);
   // Ordinais confirmados x nao confirmados
   CHECK(xam_ordinals::kShowSigninUI == 0x2bc);
   CHECK(xam_ordinals::kShowKeyboardUI == 0x2c1);

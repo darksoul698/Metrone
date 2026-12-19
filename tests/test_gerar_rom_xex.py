@@ -4,7 +4,9 @@ import json, struct, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "tools"))
-from gerar_rom_xex import assign_title_id, clean_name, patch_title_id, read_title_id
+from gerar_rom_xex import (assign_title_id, clean_name, game_folder_name,
+                           patch_title_id, read_title_id,
+                           system_folder_name)
 
 
 def fake_xex(title_id=0x4D54524F):
@@ -34,6 +36,17 @@ class TestTitleId(unittest.TestCase):
         self.assertEqual(clean_name("Super Mario World (USA) [!]"),
                          "Super Mario World")
 
+    def test_pasta_um_componente_sem_barra(self):
+        # Display com barra nao aninha pasta (bug 2026-12-19).
+        self.assertEqual(system_folder_name("Megadrive / Genesis"),
+                         "Megadrive")
+        self.assertEqual(
+            system_folder_name("Super Nintendo / Super Famicom"),
+            "Super Nintendo")
+        self.assertEqual(system_folder_name("Mega Drive"), "Mega Drive")
+        self.assertEqual(system_folder_name("M.A.M.E."), "M.A.M.E")
+        self.assertEqual(game_folder_name("Jogo:  Teste."), "Jogo- Teste")
+
     def test_patch_roundtrip(self):
         patched = patch_title_id(fake_xex(), 0x4D54ABCD)
         self.assertEqual(read_title_id(patched), 0x4D54ABCD)
@@ -61,7 +74,8 @@ class TestGenerator(unittest.TestCase):
 
     def test_idempotent_and_preserves_edits(self):
         self.assertEqual(self.run_gen(self.tmp).returncode, 0)
-        dest = self.tmp / "Retro/Super Nintendo / Super Famicom/Jogo Teste"
+        dest = self.tmp / "Retro/Super Nintendo/Jogo Teste"
+        self.assertFalse((self.tmp / "Retro/Super Nintendo ").exists())
         txt = (dest / "rom.txt").read_text()
         self.assertIn("titleid=4D54", txt)
         self.assertIn(r"rom=Hdd1:\Apps\Salvia360\roms\snes\Jogo Teste (USA).sfc", txt)

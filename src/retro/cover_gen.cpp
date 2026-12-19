@@ -127,6 +127,36 @@ void setPx(uint8_t* px,int W,int x,int y,Rgb c){
   uint8_t* p=px+((size_t)y*W+x)*4;
   p[0]=c.r; p[1]=c.g; p[2]=c.b; p[3]=255;
 }
+// Desfoque de caixa separavel + escurecimento do corpo (fundo da
+// arte horizontal). Raio grande, custo trivial em 424x536.
+void blurDarkenBody(uint8_t* px,int W,int y0,int h){
+  const int R=12;
+  std::vector<uint8_t> tmp((size_t)W*h*4);
+  for(int y=0;y<h;y++) for(int x=0;x<W;x++){
+    long s[3]={0,0,0}; int n=0;
+    for(int dx=-R;dx<=R;dx++){
+      int xx=std::max(0,std::min(W-1,x+dx));
+      const uint8_t* p=px+((size_t)(y0+y)*W+xx)*4;
+      s[0]+=p[0]; s[1]+=p[1]; s[2]+=p[2]; n++;
+    }
+    uint8_t* o=&tmp[((size_t)y*W+x)*4];
+    o[0]=(uint8_t)(s[0]/n); o[1]=(uint8_t)(s[1]/n);
+    o[2]=(uint8_t)(s[2]/n); o[3]=255;
+  }
+  for(int y=0;y<h;y++) for(int x=0;x<W;x++){
+    long s[3]={0,0,0}; int n=0;
+    for(int dy=-R;dy<=R;dy++){
+      int yy=std::max(0,std::min(h-1,y+dy));
+      const uint8_t* p=&tmp[((size_t)yy*W+x)*4];
+      s[0]+=p[0]; s[1]+=p[1]; s[2]+=p[2]; n++;
+    }
+    uint8_t* o=px+((size_t)(y0+y)*W+x)*4;
+    o[0]=(uint8_t)(s[0]/n*45/100);
+    o[1]=(uint8_t)(s[1]/n*45/100);
+    o[2]=(uint8_t)(s[2]/n*45/100);
+    o[3]=255;
+  }
+}
 } // namespace
 extern "C" {
 int metrone_cover_compose(const char* system,const char* display,
@@ -141,28 +171,50 @@ int metrone_cover_compose(const char* system,const char* display,
   uint8_t* px=img.data();
   int bodyH=H-BAND;
   if(art&&artW>0&&artH>0){
-    // cover ancorado no topo, bilinear, sem deformar
-    double scale=std::max((double)W/artW,(double)bodyH/artH);
-    double srcW=W/scale;
-    double x0=(artW-srcW)/2;
-    for(int y=0;y<bodyH;y++) for(int x=0;x<W;x++){
-      double sx=x0+(x+0.5)/scale-0.5, sy=(y+0.5)/scale-0.5;
-      int ix=(int)std::floor(sx), iy=(int)std::floor(sy);
-      double fx=sx-ix, fy=sy-iy;
-      auto sample=[&](int xx,int yy,int ch)->double{
-        xx=std::max(0,std::min(artW-1,xx));
-        yy=std::max(0,std::min(artH-1,yy));
-        return art[((size_t)yy*artW+xx)*4+ch];
-      };
-      uint8_t* o=px+((size_t)(y+BAND)*W+x)*4;
-      for(int ch=0;ch<3;ch++){
-        double v=sample(ix,iy,ch)*(1-fx)*(1-fy)+
-                 sample(ix+1,iy,ch)*fx*(1-fy)+
-                 sample(ix,iy+1,ch)*(1-fx)*fy+
-                 sample(ix+1,iy+1,ch)*fx*fy;
-        o[ch]=(uint8_t)std::max(0.0,std::min(255.0,v));
+    auto sample=[&](int xx,int yy,int ch)->double{
+      xx=std::max(0,std::min(artW-1,xx));
+      yy=std::max(0,std::min(artH-1,yy));
+      return art[((size_t)yy*artW+xx)*4+ch];
+    };
+    // Desenha retangulo de destino amostrando a arte a partir de
+    // (srcX0,srcY0) com escala dest/src, bilinear, sem deformar.
+    auto drawArt=[&](int dx0,int dy0,int dw,int dh,
+                     double srcX0,double srcY0,double scale){
+      for(int y=0;y<dh;y++) for(int x=0;x<dw;x++){
+        double sx=srcX0+(x+0.5)/scale-0.5;
+        double sy=srcY0+(y+0.5)/scale-0.5;
+        int ix=(int)std::floor(sx), iy=(int)std::floor(sy);
+        double fx=sx-ix, fy=sy-iy;
+        uint8_t* o=px+((size_t)(dy0+y)*W+dx0+x)*4;
+        for(int ch=0;ch<3;ch++){
+          double v=sample(ix,iy,ch)*(1-fx)*(1-fy)+
+                   sample(ix+1,iy,ch)*fx*(1-fy)+
+                   sample(ix,iy+1,ch)*(1-fx)*fy+
+                   sample(ix+1,iy+1,ch)*fx*fy;
+          o[ch]=(uint8_t)std::max(0.0,std::min(255.0,v));
+        }
+        o[3]=255;
       }
-      o[3]=255;
+    };
+    if(artW>artH){
+      // Horizontal (caixa de SNES e afins): arte INTEIRA ajustada
+      // pela largura no terco superior; o resto do corpo e a
+      // propria arte em cover desfocada/escurecida. Sem nome
+      // sobre a arte (a dash ja mostra o texto).
+      double bgScale=std::max((double)W/artW,
+                              (double)bodyH/artH);
+      drawArt(0,BAND,W,bodyH,(artW-W/bgScale)/2,0,bgScale);
+      blurDarkenBody(px,W,BAND,bodyH);
+      int fitH=std::max(1,(int)std::round(
+          (double)W*artH/artW));
+      fitH=std::min(fitH,bodyH);
+      int y0=BAND+(bodyH-fitH)/3;
+      drawArt(0,y0,W,fitH,0,0,(double)W/artW);
+    } else {
+      // Vertical/quadrada: cover ancorado no topo, sem deformar.
+      double scale=std::max((double)W/artW,
+                            (double)bodyH/artH);
+      drawArt(0,BAND,W,bodyH,(artW-W/scale)/2,0,scale);
     }
   } else {
     unsigned hash=0;

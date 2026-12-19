@@ -34,6 +34,11 @@ struct Paths {
   std::string backgroundFor(std::uint32_t titleId) const;
 };
 // Arquivos injetaveis: console usa StdStateFiles; teste usa fake.
+struct StateDirEntry {
+  std::string name;
+  bool isDir=false;
+  std::uint64_t sizeBytes=0;
+};
 struct IStateFiles {
   virtual ~IStateFiles()=default;
   virtual bool readText(const std::string& path,std::string& out)=0;
@@ -41,6 +46,11 @@ struct IStateFiles {
                          const std::string& text)=0;
   virtual bool exists(const std::string& path)=0;
   virtual bool ensureDir(const std::string& path)=0;
+  // Lista uma pasta (sem recursao). false = pasta nao abre; pasta
+  // vazia retorna true com entries vazio. Quem chama traduz alias
+  // Aurora (Hdd1:) p/ device path antes (retro/autoboot.h).
+  virtual bool listDir(const std::string&,
+                       std::vector<StateDirEntry>&){ return false; }
 };
 class StdStateFiles : public IStateFiles {
  public:
@@ -49,6 +59,8 @@ class StdStateFiles : public IStateFiles {
                  const std::string& text) override;
   bool exists(const std::string& path) override;
   bool ensureDir(const std::string& path) override;
+  bool listDir(const std::string& path,
+               std::vector<StateDirEntry>& out) override;
 };
 struct Collection {
   int id=0; std::string name; std::vector<std::string> members;

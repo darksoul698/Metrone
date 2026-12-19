@@ -14,8 +14,11 @@ ficar oculta (config.ini faixa=0, global) sem duplicar: a nossa ja
 vai pronta na capa.
 
 Arte de entrada (libretro-thumbnails Named_Boxarts ou capa ao lado
-da ROM) entra abaixo da faixa com crop "cover" centrado no topo,
-sem deformar. Sem arte, fundo procedural nosso com inicial/nome.
+da ROM) entra abaixo da faixa sem deformar: vertical/quadrada com
+crop "cover" ancorado no topo; horizontal (caixa de SNES e afins)
+inteira, ajustada pela largura, sobre fundo desfocado/escurecido
+da propria arte preenchendo o resto do corpo. Nome do jogo so no
+corpo procedural (sem arte); com arte, a dash ja mostra o texto.
 """
 import colorsys
 from pathlib import Path
@@ -125,6 +128,27 @@ def _cover_top(img, w, h):
     img = img.resize((nw, nh), Image.LANCZOS)
     x = (nw - w) // 2
     return img.crop((x, 0, x + w, h))
+
+
+def _body_from_art(art, w, h):
+    """Corpo da capa a partir da arte, sem deformar nunca.
+
+    Horizontal (caixa de SNES, N64...): arte inteira ajustada
+    pela largura, no terco superior do corpo; o resto e a
+    propria arte em cover desfocada e escurecida. Vertical ou
+    quadrada: cover ancorado no topo, como antes.
+    """
+    from PIL import Image, ImageEnhance, ImageFilter
+    img = art.convert("RGB")
+    if img.width <= img.height:
+        return _cover_top(img, w, h)
+    fundo = _cover_top(img, w, h).filter(
+        ImageFilter.GaussianBlur(radius=18))
+    fundo = ImageEnhance.Brightness(fundo).enhance(0.45)
+    fit_h = max(1, round(w * img.height / img.width))
+    fitted = img.resize((w, fit_h), Image.LANCZOS)
+    fundo.paste(fitted, (0, max(0, (h - fit_h) // 3)))
+    return fundo
 
 
 def _procedural_body(clean, system, w, h):
@@ -243,7 +267,7 @@ def compose_capa(system, display, clean, art=None, com_faixa=True,
     band = FAIXA_H if com_faixa else 0
     body_h = h - band
     if art is not None:
-        body = _cover_top(art, w, body_h)
+        body = _body_from_art(art, w, body_h)
     else:
         body = _procedural_body(clean, system, w, body_h)
     img = Image.new("RGB", (w, h))

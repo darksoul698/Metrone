@@ -482,12 +482,52 @@ static bool findSalviaArt(IStateFiles& files,const Config& cfg,
               dirs.empty()?"?":dirs[0].c_str());
   return false;
 }
+// Um componente de pasta FATX: invalido vira '-', controle vira
+// espaco, espacos colapsam, sem ponto/espaco nas pontas.
+static std::string sanitizeFolderComponent(const std::string& s,
+                                           const char* fallback){
+  std::string out;
+  for(unsigned char c:s){
+    if(c<0x20||c==0x7F) out+=' ';
+    else if(c=='\\'||c=='/'||c==':'||c=='*'||c=='?'||c=='"'||
+            c=='<'||c=='>'||c=='|') out+='-';
+    else out+=(char)c;
+  }
+  std::string collapsed;
+  for(char c:out){
+    if(c==' '&&(collapsed.empty()||collapsed.back()==' ')) continue;
+    collapsed+=c;
+  }
+  size_t a=0,b=collapsed.size();
+  while(a<b&&(collapsed[a]==' '||collapsed[a]=='.')) a++;
+  while(b>a&&(collapsed[b-1]==' '||collapsed[b-1]=='.')) b--;
+  std::string r=collapsed.substr(a,b-a);
+  return r.empty()?std::string(fallback):r;
+}
+std::string retroSystemFolderName(const std::string& display){
+  // Primeiro segmento nao vazio antes de '/' ou '\':
+  // "Megadrive / Genesis" -> "Megadrive".
+  size_t pos=0;
+  while(pos<=display.size()){
+    size_t p=display.find_first_of("/\\",pos);
+    std::string seg=trim2(display.substr(
+        pos,p==std::string::npos?std::string::npos:p-pos));
+    if(!seg.empty()) return sanitizeFolderComponent(seg,"Retro");
+    if(p==std::string::npos) break;
+    pos=p+1;
+  }
+  return "Retro";
+}
+std::string retroGameFolderName(const std::string& name){
+  return sanitizeFolderComponent(name,"Jogo");
+}
 RetroGenerateResult generateRetroShortcut(
     IStateFiles& files,const Config& cfg,const Game& game,
     const RetroTabSystem& sys){
   const std::string& display=sys.display;
   RetroGenerateResult r;
-  r.dir=cfg.retroOutputDir+"\\"+display+"\\"+game.name;
+  r.dir=cfg.retroOutputDir+"\\"+retroSystemFolderName(display)+
+        "\\"+retroGameFolderName(game.name);
   std::string devDir=auroraAliasToDevicePath(r.dir);
   std::string xexPath=devDir+"\\default.xex";
   std::string txtPath=devDir+"\\rom.txt";

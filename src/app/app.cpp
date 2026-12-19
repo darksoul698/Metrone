@@ -33,39 +33,7 @@ bool App::init(){
   { std::string cache;
     if(files_.readText(store_.paths().join("retro.cache"),cache))
       retroCache_=parseRetroCache(cache); }
-  { std::string lib;  // aba Retro: biblioteca do enriquecedor
-    if(files_.readText(config_.retroLibrary,lib))
-      retroTab_=parseRetroLibrary(lib,config_);
-    // Nomes/assets/dados da instalacao do Salvia (somente
-    // leitura): salvia.cfg lista as abas, config/<emu>.cfg traz
-    // name=/assets=/rom_directory= de cada uma. Alias Hdd1: nao
-    // resolve no kernel: traduz e tenta os outros dispositivos.
-    auto readSalvia=[this](const std::string& alias,
-                           std::string& out){
-      for(const std::string& cand:devicePathCandidates(alias))
-        if(files_.readText(cand,out)) return true;
-      return false; };
-    std::string salviaCfg;
-    if(readSalvia(config_.retroSalviaCfg,salviaCfg)){
-      std::vector<SalviaEmuConfig> emus;
-      for(const std::string& emu:
-            parseSalviaEmulatorList(salviaCfg)){
-        std::string text;
-        std::string path=config_.retroCoresDir+"\\config\\"+emu+
-                         ".cfg";
-        if(readSalvia(path,text))
-          emus.push_back(parseSalviaEmuConfig(emu,text));
-      }
-      auto exists=[this](const std::string& alias){
-        for(const std::string& cand:devicePathCandidates(alias))
-          if(files_.exists(cand)) return true;
-        return false; };
-      applySalviaConfigs(retroTab_,config_,emus,exists);
-      std::printf("metrone: salvia %u aba(s) lidas\n",
-                  (unsigned)emus.size());
-    }
-    std::printf("metrone: aba retro %u sistema(s)\n",
-                (unsigned)retroTab_.size()); }
+  loadRetroLibraryInitial();  // varredura Salvia + indice
   http_=createHttpsClient();
   rebuildLibrary();
   restoreReturnMarker();
@@ -221,15 +189,18 @@ LibretroArtResult App::ensureLibretroArt(const Game& g){
       [this](const std::string& m){ netProgress(m); });
   netStatus_.clear();
   if(r.ok){
-    // Reflete na aba/biblioteca e invalida textura procedural.
+    // Reflete na aba/biblioteca e invalida a textura antiga
+    // (inclusive o -1 cacheado de quando nao havia capa).
     for(RetroTabSystem& sys:retroTab_)
       for(Game& gg:sys.games)
         if(gg.path==g.path){
+          Game before=gg;
           gg.coverPath=r.coverPath; gg.hasCover=true;
           if(!r.backgroundPath.empty()){
             gg.backgroundPath=r.backgroundPath;
             gg.hasBackground=true;
           }
+          invalidateCoverTextures(before,gg);
         }
     pngTextureIds_.erase(r.coverPath);
     pngTextureIds_.erase(r.backgroundPath);
@@ -253,6 +224,24 @@ RetroGenerateResult App::generateWithArt(
   }
   RetroGenerateResult gen=generateRetroShortcut(
       files_,config_,game,sys);
+  if(gen.ok){
+    // Tile atualiza na hora: capa gerada vira a capa do jogo na
+    // biblioteca e a textura cacheada (procedural/-1) cai.
+    std::string generated=gen.dir+"\\capa.png";
+    for(RetroTabSystem& s:retroTab_)
+      for(Game& gg:s.games)
+        if(gg.path==g.path){
+          Game before=gg;
+          gg.coverPath=generated; gg.hasCover=true;
+          if(!game.backgroundPath.empty()){
+            gg.backgroundPath=game.backgroundPath;
+            gg.hasBackground=true;
+          }
+          invalidateCoverTextures(before,gg);
+        }
+    pngTextureIds_.erase(generated);
+    rebuildLibrary();
+  }
   if(!retroStatus_.empty()&&
      gen.message.find("procedural")!=std::string::npos)
     gen.message+="; "+retroStatus_;
@@ -341,6 +330,10 @@ void App::otaFrame(bool xEdge,bool aEdge){
 
 int App::run(){
   while(true){
+    // Revarredura automatica apos abrir pelo indice: pega ROM e
+    // capa nova sem comando; aviso so se algo entrou/saiu.
+    if(pendingLibraryRescan_>0&&--pendingLibraryRescan_==0)
+      refreshRetroLibrary(true,false);
     PadState pad=platform_.readPad();
     bool yEdge=pad.y&&!prevPad_.y, aEdge=pad.a&&!prevPad_.a;
     bool bEdge=pad.b&&!prevPad_.b;
@@ -442,7 +435,10 @@ int App::run(){
       SystemUiResult uiResult;
       // Itens "original" chamam o XAM; stub retorna Unsupported e
       // a dash segue viva (M5: avisar na tela). Ver docs/XAM-CONFIG.md
-      activateSettingsItem(res.settingsActivate,systemUi_,uiResult);
+      SettingsAction action=activateSettingsItem(
+          res.settingsActivate,systemUi_,uiResult);
+      if(action==SettingsAction::RefreshLibrary)
+        refreshRetroLibrary(true,true);
     }
     if(res.launch&&res.launchIndex>=0&&
        res.launchIndex<(int)catalog_.size()){
@@ -647,13 +643,13 @@ void App::drawRetroTab(QuadBatcher& batch){
         "Sem biblioteca retro ainda.",th::kMarginX,220,
         0xFFFFFFFFu,fontTextureId_);
     drawTextQuads(batch,assets_.font(),17,
-        "No PC, rode o enriquecedor (enriquecer_salvia.py) sobre",
+        "Copie as ROMs para as pastas do Salvia",
         th::kMarginX,262,0xFFB9C6D4u,fontTextureId_);
     drawTextQuads(batch,assets_.font(),17,
-        "a pasta de ROMs e copie o biblioteca.txt gerado para",
+        "(Salvia360\\roms\\<sistema>) e aperte",
         th::kMarginX,290,0xFFB9C6D4u,fontTextureId_);
     drawTextQuads(batch,assets_.font(),17,
-        "a pasta do Metrone, ao lado do default.xex.",
+        "Configuracoes > Atualizar biblioteca.",
         th::kMarginX,318,0xFFB9C6D4u,fontTextureId_);
     return;
   }

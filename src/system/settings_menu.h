@@ -7,7 +7,7 @@
 #include "system/system_ui.h"
 namespace metrone {
 enum class SettingsAction {
-  None, Appearance, Layout, Assets, Network,
+  None, Appearance, Layout, Assets, RefreshLibrary, Network,
   ConsoleSettingsOriginal, OriginalDashboard
 };
 struct SettingsItem { std::string label; SettingsAction action; };

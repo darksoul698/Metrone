@@ -80,7 +80,7 @@ NavResult navigate(NavState& n,const PadState& rawPad,
       int count=(int)settingsItems().size();
       if(p.down&&n.settingsIndex+1<count) n.settingsIndex++;
       if(p.up&&n.settingsIndex>0) n.settingsIndex--;
-      if(p.a&&n.settingsIndex==3) n.screen=Screen::Network;
+      if(p.a&&n.settingsIndex==4) n.screen=Screen::Network;
       else if(p.a) r.settingsActivate=n.settingsIndex;
       break; }
     default: break;

@@ -237,9 +237,42 @@ game:/retro.cache         (opções do Modal Y por ROM)
 game:/retorno.txt         (tela/fileira/foco p/ restaurar)
 game:/retro/              (retro_pasta_base)
   roms/<sistema>/  thumbnails/ (libretro-thumbnails)
-Usb0:\Retro\<Sistema>\<Nome do Jogo>\
+Usb0:\Retro\<Sistema limpo>\<Jogo sanitizado>\
   default.xex  rom.txt    (jogo solto, qualquer dash)
 ```
+
+**Regra de nome de pasta (correção 2026-12-19): um componente por
+nível, sem barra.** A pasta do sistema é o primeiro segmento do
+display antes de `/` ou `\`, com trim — `Megadrive / Genesis` →
+`Megadrive`, `Super Nintendo / Super Famicom` → `Super Nintendo`;
+display vindo do `name=` do Salvia sem barra mantém como está, só
+sanitizado. A pasta do jogo é o nome sanitizado para FATX (sem
+`\ / : * ? " < > |` nem caracteres de controle, espaços colapsados,
+sem ponto/espaço no fim). Display e nome completos seguem na tela,
+na capa, na descrição, na coleção e no `rom.txt` — só o componente
+de pasta muda. Antes, o display cru virava caminho e a barra
+aninhava um nível a mais (`Games\Retro\Megadrive \ Genesis\<Jogo>`,
+com espaços), podendo furar a profundidade de varredura da dash.
+Vale igual nos três geradores: aba Retro do Metrone
+(`src/retro/retro_tab.cpp`), `tools/gerar_rom_xex.py` (pasta e
+`console_path` da coleção) e Salvia Config
+(`tools/salvia-config/main.c`). O enriquecedor
+(`tools/enriquecer_salvia.py`) não monta pasta com display/nome:
+grava arte por `<TitleID>.bin` e o `biblioteca.txt` com o display
+completo, que quem gera sanitiza.
+
+Onde mora a capa gerada no console (X da aba Retro, saída padrão
+`retro_saida=Hdd1:\Games\Retro`):
+
+```
+Hdd1:\Games\Retro\<Sistema limpo>\<Jogo>\capa.png
+  + <TitleID>.bin + default.xex + rom.txt   (mesma pasta)
+```
+
+Ex.: `Hdd1:\Games\Retro\Megadrive\Vectorman\capa.png`. Capa antiga
+gerada antes da correção pode estar na pasta aninhada
+`Hdd1:\Games\Retro\Megadrive \ Genesis\Vectorman\capa.png`; gerar de
+novo com o X cria a pasta limpa (a antiga não é apagada sozinha).
 
 O scanner varre `roms/<sistema>/`, ignora lixo/BIOS/auxiliares,
 deduplica `.cue`+`.bin`, detecta MSU-1 e ordena por nome. A pasta
@@ -471,7 +504,8 @@ capa procedural/arte quando houver, foco animado igual ao da
 estante. **A** joga (autoboot + launch do core), **Y** abre o
 Modal de opções (shader, proporção, patch, controle), **X** gera
 o executável solto do jogo focado em `retro_saida=`
-(padrão `Hdd1:\Games\Retro\<Sistema>\<Jogo>\default.xex+rom.txt`,
+(padrão `Hdd1:\Games\Retro\<Sistema limpo>\<Jogo>\default.xex+rom.txt`
++ `capa.png` + `<TitleID>.bin`, regra de pasta acima,
 cópia do `rom-stub.xex` ao lado da dash, TitleID remendado,
 idempotente). Sem `biblioteca.txt`, a aba mostra tela vazia
 honesta com a instrução de gerar a biblioteca — nunca tela preta.
@@ -562,3 +596,46 @@ Kinect, Ocultos), com contagem por categoria e foco verde.
   tambem cai aqui). So o console prova: desenho/foco verde,
   LT/RT nos gatilhos reais, teclado XAM, statvfs e o ciclo de
   retorno com Series360 como dash padrao.
+
+## Biblioteca automatica e capas que atualizam (2026-12-19)
+
+Duvida do dono: como adicionar jogos e por que as capas nao
+atualizavam. Causa: a biblioteca vinha so do `biblioteca.txt`
+manual e a capa gerada pelo X nao era ligada ao tile (cache de
+textura por caminho, sem invalidacao).
+
+- **Varredura automatica**: na abertura, le `salvia.cfg`
+  (`emulators=`) e cada `config/<emu>.cfg` (`name=`,
+  `executable=`, `rom_directory=`); lista as ROMs da pasta de
+  cada sistema (+ 1 nivel de subpasta), ignorando BIOS/lixo/
+  auxiliares e deduplicando `.bin` com `.cue`. `rom_directory`
+  vazio cai para `<retro_cores_pasta>\roms\<pasta>` (fallback
+  `Hdd:\Apps\Salvia360\roms\<pasta>`); sistemas da tabela sem
+  aba no Salvia tambem varrem `roms\<pasta>`. Titulo limpo,
+  TitleID deterministico sistema+nome.
+- **Indice**: `cache\biblioteca-index.txt` (texto v1) p/ abrir
+  rapido como o Series360; com indice, abre por ele e revarre
+  sozinho logo apos (150 frames), avisando se entrou/saiu jogo.
+  Sem indice, varre ja na abertura.
+- **`biblioteca.txt` vira complemento opcional**: jogo ja
+  varrido mantem caminho/arte da varredura (pode ganhar nome
+  melhor); jogo so no complemento entra.
+- **Atualizar biblioteca**: Configuracoes (Start/engrenagem) >
+  "Atualizar biblioteca" forca revarredura e mostra o total
+  ("biblioteca atualizada: N jogos em M sistemas (+K novos)").
+- **Capa do tile**, prioridade: 1) capa gerada pelo X
+  (`retro_saida\<Sistema limpo>\<Jogo>\capa.png`); 2) arte
+  baixada libretro (`capas\<TitleID>.png`); 3) arte solta do
+  Salvia (`box2d/cart/...`); 4) arte do `images.bin` extraida
+  p/ `cache\arte\<TitleID>.png`. Gerar/baixar invalida a
+  textura (inclusive o "sem capa" cacheado): tile atualiza na
+  hora, sem reabrir.
+- **Arte horizontal** (caixa SNES/N64): compositor do app e do
+  PC (`tools/capa_faixa.py`) assenta a arte inteira ajustada
+  pela largura na capa 424x600, faixa no topo, resto do corpo
+  com a propria arte desfocada/escurecida; nome do jogo so no
+  corpo procedural (sem arte). Vertical/quadrada segue cover
+  ancorado no topo. Teste com arte sintetica 800x400 nos dois.
+- So o console prova: `opendir/readdir` do xsdk sobre device
+  paths e o engasgo da revarredura sincrona com muitas ROMs.
+  Log esperado: linhas `metrone: biblioteca ...`.

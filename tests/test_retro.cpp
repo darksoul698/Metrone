@@ -8,6 +8,7 @@
 #include "retro/autoboot.h"
 #include "paths/state.h"
 #include "retro/retro_tab.h"
+#include "retro/library_scan.h"
 #include "retro/cheats.h"
 #include "retro/cover_gen.h"
 #include "ui/screens.h"
@@ -363,6 +364,36 @@ int main(){
   RetroGenerateResult gen2=generateRetroShortcut(
       genFake,tabCfg,tab[0].games[1],"Genesis");
   CHECK(gen2.ok&&!gen2.created);  // idempotente
+  // Pasta de saida = um componente por nivel: display com barra
+  // nao aninha (bug 2026-12-19: Games\Retro\Megadrive \ Genesis\
+  // Vectorman, um nivel a mais p/ a varredura da dash).
+  CHECK(retroSystemFolderName("Megadrive / Genesis")=="Megadrive");
+  CHECK(retroSystemFolderName("Super Nintendo / Super Famicom")
+        =="Super Nintendo");
+  CHECK(retroSystemFolderName("Mega Drive")=="Mega Drive");
+  CHECK(retroSystemFolderName("M.A.M.E.")=="M.A.M.E");
+  CHECK(retroGameFolderName("Jogo:  Teste.")=="Jogo- Teste");
+  RetroGenerateResult genBarra=generateRetroShortcut(
+      genFake,tabCfg,tab[0].games[1],"Megadrive / Genesis");
+  CHECK(genBarra.ok);
+  CHECK(genBarra.dir==tabCfg.retroOutputDir+"\\Megadrive\\Vectorman");
+  CHECK(genBarra.dir.find("Genesis")==std::string::npos);
+  CHECK(genFake.exists(auroraAliasToDevicePath(genBarra.dir)+
+                       "\\capa.png"));
+  // Nome com caractere invalido p/ FATX: pasta sanitizada,
+  // nome exibido/rom.txt preservado.
+  Game jogoColon=tab[0].games[1];
+  jogoColon.name="Vectorman: Missao Final";
+  RetroGenerateResult genColon=generateRetroShortcut(
+      genFake,tabCfg,jogoColon,"Megadrive / Genesis");
+  CHECK(genColon.ok);
+  CHECK(genColon.dir==tabCfg.retroOutputDir+
+        "\\Megadrive\\Vectorman- Missao Final");
+  CHECK(genColon.dir.find(':')==
+        tabCfg.retroOutputDir.find(':'));  // so o ':' do Hdd1:
+  CHECK(genFake.f[auroraAliasToDevicePath(genColon.dir)+
+                  "\\rom.txt"].find(
+        "nome=Vectorman: Missao Final")!=std::string::npos);
   // Arte empacotada images.bin (FilePackage v2): offset do indice
   // e dentro do blob, arquivo = 8+offset. Regressao 2026-12-19.
   {
@@ -470,6 +501,32 @@ int main(){
                                        "Alex Kidd",RgbaImage(),
                                        RgbaImage());
   CHECK(coverSms.px[(7*424+7)*4]>200);  // faixa clara TecToy
+  // Arte horizontal (caixa SNES 800x400): inteira pela largura,
+  // bordas sem corte, resto fundo desfocado/escurecido dela.
+  RgbaImage wide; wide.w=800; wide.h=400;
+  wide.px.assign(800*400*4,255);
+  for(int y=0;y<400;y++) for(int x=0;x<800;x++){
+    uint8_t* p=&wide.px[((size_t)y*800+x)*4];
+    if(x<40){ p[0]=255; p[1]=0; p[2]=0; }
+    else if(x>=760){ p[0]=0; p[1]=0; p[2]=255; }
+    else if(x>=380&&x<420&&y>=180&&y<220){
+      p[0]=0; p[1]=200; p[2]=0; }
+    else { p[0]=240; p[1]=240; p[2]=240; }
+    p[3]=255;
+  }
+  RgbaImage coverSnes=composeRetroCover(
+      "snes","Super Nintendo","Jogo Horizontal",
+      RgbaImage(),wide);
+  CHECK(coverSnes.w==424&&coverSnes.h==600);
+  auto pxAt=[&](int x,int y)->const uint8_t*{
+    return &coverSnes.px[((size_t)y*424+x)*4]; };
+  CHECK(pxAt(400,20)[0]<30);            // faixa preta no topo
+  // Arte: altura 212 a partir de y=172; bordas visiveis.
+  CHECK(pxAt(4,278)[0]>200&&pxAt(4,278)[2]<80);
+  CHECK(pxAt(419,278)[2]>200&&pxAt(419,278)[0]<80);
+  CHECK(pxAt(212,278)[1]>150);          // centro intacto
+  CHECK(pxAt(212,90)[0]<160);           // fundo escurecido
+  CHECK(pxAt(212,560)[0]<160);
   // X gera capa junto: capa.png + <TitleID>.bin ao lado do stub
   CHECK(genFake.exists(devDir+"\\capa.png"));
   char tidHex[16];
@@ -523,6 +580,119 @@ int main(){
   Config cheatCfg;
   CHECK(cheatFilePath(cheatCfg,vectCheat)=="Hdd1:/Apps/Salvia360"
         "\\data\\cheats\\Genesis Plus GX\\Vectorman.cht");
+  // Biblioteca automatica: salvia.cfg + config/<emu>.cfg mandam,
+  // ROMs listadas da pasta, biblioteca.txt so complemento.
+  {
+    struct ScanFake : IStateFiles {
+      std::map<std::string,std::string> f;
+      std::map<std::string,std::vector<StateDirEntry>> dirs;
+      bool readText(const std::string& p,std::string& o) override {
+        auto it=f.find(p); if(it==f.end()) return false;
+        o=it->second; return true; }
+      bool writeText(const std::string& p,
+                     const std::string& s) override {
+        f[p]=s; return true; }
+      bool exists(const std::string& p) override {
+        return f.count(p)>0; }
+      bool ensureDir(const std::string&) override { return true; }
+      bool listDir(const std::string& p,
+                   std::vector<StateDirEntry>& o) override {
+        auto it=dirs.find(p); if(it==dirs.end()) return false;
+        o=it->second; return true; }
+    } scanFake;
+    const std::string dev="\\Device\\Harddisk0\\Partition1";
+    scanFake.f[dev+"\\Apps\\Salvia360\\salvia.cfg"]=
+        "emulators=genesis snes\n";
+    scanFake.f[dev+"\\Apps\\Salvia360\\config\\genesis.cfg"]=
+        "name=Megadrive / Genesis\n"
+        "executable=Genesis-Plus-GX.xex\n"
+        "rom_directory=Hdd:\\Apps\\Salvia360\\roms\\Genesis\n"
+        "assets=assets\\genesis\n";
+    scanFake.f[dev+"\\Apps\\Salvia360\\config\\snes.cfg"]=
+        "name=Super Nintendo / Super Famicom\n"
+        "executable=Snes9x.xex\n"
+        "rom_directory=Hdd:\\Apps\\Salvia360\\roms\\snes\n"
+        "assets=assets\\snes\n";
+    scanFake.dirs[dev+"\\Apps\\Salvia360\\roms\\Genesis"]={
+        {"Vectorman.SMD",false,100},
+        {"Sonic the Hedgehog (USA).md",false,200},
+        {"leiame.txt",false,10},{"Vectorman.ips",false,10}};
+    scanFake.dirs[dev+"\\Apps\\Salvia360\\roms\\snes"]={
+        {"Super Mario World (USA).sfc",false,300},
+        {"[BIOS] Super Famicom.zip",false,10}};
+    // Capa gerada (prioridade) + baixada do mesmo jogo.
+    scanFake.f[dev+"\\Games\\Retro\\Megadrive\\Vectorman\\capa.png"]=
+        encodePng(synth);
+    char sonicTid[16],marioTid[16];
+    std::snprintf(sonicTid,sizeof sonicTid,"%08X",
+                  retroTitleId("genesis","Sonic the Hedgehog"));
+    std::snprintf(marioTid,sizeof marioTid,"%08X",
+                  retroTitleId("snes","Super Mario World"));
+    scanFake.f[std::string("game:\\capas\\")+sonicTid+".png"]=
+        encodePng(synth);
+    // Arte do Mario so dentro do images.bin do Salvia.
+    {
+      std::string png=encodePng(synth),pack;
+      auto w32=[&](std::uint32_t v){ for(int i=0;i<4;i++)
+        pack+=(char)((v>>(8*i))&0xFF); };
+      auto w64=[&](std::uint64_t v){ for(int i=0;i<8;i++)
+        pack+=(char)((v>>(8*i))&0xFF); };
+      w32(0x46474B50u); w32(2); pack+=png;
+      std::uint32_t idx=(std::uint32_t)pack.size();
+      w32(1);
+      std::string name="box2d/Super Mario World (USA).png";
+      w32((std::uint32_t)name.size()); pack+=name;
+      w32(0); w64(0); w64(png.size()); w32(idx);
+      scanFake.f[dev+"\\Apps\\Salvia360\\assets\\snes\\images.bin"]=
+          pack;
+    }
+    Config scanCfg;
+    auto complement=parseRetroLibrary(
+        "genesis|Genesis|Vectorman|Vectorman.SMD|-|-|0\n"
+        "genesis|Genesis|Jogo Extra|Extra.md|-|-|0\n",scanCfg);
+    Paths scanPaths;
+    RetroLibraryLoadResult load=loadRetroLibrary(
+        scanFake,scanCfg,scanPaths,complement,{},false);
+    CHECK(load.scanned&&!load.fromCache);
+    CHECK(load.gameCount==4);  // 2 genesis + mario + complemento
+    CHECK(load.systemCount==2);
+    CHECK(load.systems[0].display=="Megadrive / Genesis");
+    const Game* vect=nullptr; const Game* sonic=nullptr;
+    const Game* mario=nullptr;
+    for(const auto& s:load.systems)
+      for(const Game& g:s.games){
+        if(g.name=="Vectorman") vect=&g;
+        if(g.name=="Sonic the Hedgehog") sonic=&g;
+        if(g.name=="Super Mario World") mario=&g;
+      }
+    CHECK(vect&&vect->hasCover);
+    CHECK(vect->coverPath.find("Games\\Retro\\Megadrive\\"
+          "Vectorman\\capa.png")!=std::string::npos);
+    CHECK(sonic&&sonic->coverPath.find("capas\\")!=
+          std::string::npos);
+    CHECK(mario&&mario->coverPath.find("cache\\arte\\")!=
+          std::string::npos);
+    CHECK(scanFake.exists(
+        std::string("game:\\cache\\arte\\")+marioTid+".png"));
+    CHECK(scanFake.exists(retroLibraryCachePath(scanPaths)));
+    // Abertura seguinte: indice, mesmo sem listar pasta.
+    scanFake.dirs.clear();
+    RetroLibraryLoadResult cached=loadRetroLibrary(
+        scanFake,scanCfg,scanPaths,complement,load.systems,false);
+    CHECK(cached.fromCache&&cached.gameCount==4);
+    // ROM nova + Atualizar biblioteca: entra e conta os novos.
+    scanFake.dirs[dev+"\\Apps\\Salvia360\\roms\\Genesis"]={
+        {"Vectorman.SMD",false,100},
+        {"Sonic the Hedgehog (USA).md",false,200},
+        {"Streets of Rage 2 (USA).md",false,200}};
+    scanFake.dirs[dev+"\\Apps\\Salvia360\\roms\\snes"]={
+        {"Super Mario World (USA).sfc",false,300}};
+    RetroLibraryLoadResult refreshed=loadRetroLibrary(
+        scanFake,scanCfg,scanPaths,complement,load.systems,true);
+    CHECK(refreshed.scanned&&refreshed.gameCount==5);
+    CHECK(refreshed.added==1&&refreshed.removed==0);
+    CHECK(refreshed.message.find("+1 novos")!=std::string::npos);
+  }
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("testes retro OK\n");
   return 0;

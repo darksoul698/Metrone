@@ -563,23 +563,27 @@ void App::drawSettings(QuadBatcher& batch){
       0xFF8FA3B8u,fontTextureId_);
   const auto& items=settingsItems();
   for(int i=0;i<(int)items.size();i++){
-    float y=200+52.0f*i;
+    float y=188+46.0f*i;
     if(i==nav_.settingsIndex)
       batch.solid({th::kMarginX-14,y-32,560,44},0xFF1F6F43u,6);
     drawTextQuads(batch,assets_.font(),20,items[i].label,
                   th::kMarginX,y,0xFFFFFFFFu,fontTextureId_);
   }
   drawTextQuads(batch,assets_.font(),15,
-      "Aparencia/grade/fontes: config.ini (FTP). Rede e console: "
-      "telas originais via XAM.",
-      th::kMarginX,560,0xFF8FA3B8u,fontTextureId_);
+      "Atualizar biblioteca: revarre as pastas de ROM do Salvia "
+      "e as capas.",
+      th::kMarginX,540,0xFF8FA3B8u,fontTextureId_);
+  if(!libraryStatus_.empty())
+    drawTextQuads(batch,assets_.font(),17,
+        truncateText(assets_.font(),17,libraryStatus_,1100),
+        th::kMarginX,572,0xFFFFFF00u,fontTextureId_);
   drawTextQuads(batch,assets_.font(),17,
       "Atualizacao (OTA GitHub): X verifica, A baixa/aplica "
       "com confirmacao.",
-      th::kMarginX,600,0xFFFFFFFFu,fontTextureId_);
+      th::kMarginX,612,0xFFFFFFFFu,fontTextureId_);
   if(!otaStatus_.empty())
     drawTextQuads(batch,assets_.font(),15,
         truncateText(assets_.font(),15,otaStatus_,1100),
-        th::kMarginX,632,0xFFFFFF00u,fontTextureId_);
+        th::kMarginX,644,0xFFFFFF00u,fontTextureId_);
 }
 } // namespace metrone

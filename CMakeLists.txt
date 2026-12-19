@@ -33,9 +33,11 @@ set(PORTABLE_SOURCES
   src/retro/systems.cpp
   src/retro/retro.cpp
   src/retro/autoboot.cpp src/retro/retro_tab.cpp
+  src/retro/library_scan.cpp
   src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp
   src/paths/state.cpp
-  src/app/app.cpp src/app/library_screen.cpp)
+  src/app/app.cpp src/app/library_screen.cpp
+  src/app/library_refresh.cpp)
 add_library(metrone_core STATIC ${PORTABLE_SOURCES})
 target_include_directories(metrone_core PUBLIC src)
 target_compile_options(metrone_core PRIVATE -Wall -Wextra)

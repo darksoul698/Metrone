@@ -6,6 +6,7 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <dirent.h>
 #include <sys/stat.h>
 namespace metrone {
 static std::string trim(const std::string& s){
@@ -41,6 +42,39 @@ bool StdStateFiles::writeText(const std::string& p,
   if(!out) return false; out<<text; return (bool)out; }
 bool StdStateFiles::exists(const std::string& p){
   std::ifstream in(p,std::ios::binary); return (bool)in; }
+bool StdStateFiles::listDir(const std::string& p,
+                            std::vector<StateDirEntry>& out){
+  out.clear();
+  DIR* dir=opendir(p.c_str());
+  if(!dir) return false;
+  while(dirent* e=readdir(dir)){
+    std::string name=e->d_name;
+    if(name=="."||name=="..") continue;
+    StateDirEntry entry;
+    entry.name=name;
+#ifdef DT_DIR
+    entry.isDir=e->d_type==DT_DIR;
+    bool known=e->d_type==DT_DIR||e->d_type==DT_REG;
+#else
+    bool known=false;
+#endif
+    if(!known||!entry.isDir){
+      std::string full=p;
+      if(!full.empty()&&full.back()!='\\'&&full.back()!='/')
+        full+="\\";
+      full+=name;
+      struct stat st;
+      if(stat(full.c_str(),&st)==0){
+        if(!known) entry.isDir=S_ISDIR(st.st_mode);
+        if(!entry.isDir&&st.st_size>0)
+          entry.sizeBytes=(std::uint64_t)st.st_size;
+      }
+    }
+    out.push_back(entry);
+  }
+  closedir(dir);
+  return true;
+}
 bool StdStateFiles::ensureDir(const std::string& p){
   // Cria componente a componente; "game:" e raiz do titulo, nao pasta.
   std::string cur;

@@ -108,6 +108,40 @@ def clean_name(stem: str) -> str:
     return name or stem
 
 
+def _sanitize_folder_component(name: str, fallback: str) -> str:
+    """Um componente de pasta FATX: invalido vira '-', controle
+    vira espaco, espacos colapsam, sem ponto/espaco nas pontas.
+    Mesma regra do Metrone (src/retro/retro_tab.cpp)."""
+    out = []
+    for ch in name:
+        if ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append(" ")
+        elif ch in '\\/:*?"<>|':
+            out.append("-")
+        else:
+            out.append(ch)
+    collapsed = re.sub(r" +", " ", "".join(out)).strip(" .")
+    return collapsed or fallback
+
+
+def system_folder_name(display: str) -> str:
+    """Pasta do sistema: primeiro segmento antes de '/' ou '\\'
+    com trim ("Megadrive / Genesis" -> "Megadrive"); display sem
+    barra mantem, so sanitiza. Display completo segue na tela,
+    capa, descricao e colecao -- so a pasta e um componente so
+    (barra crua aninhava Games\\Retro\\Megadrive \\ Genesis\\<Jogo>)."""
+    for seg in re.split(r"[/\\]", display):
+        seg = seg.strip()
+        if seg:
+            return _sanitize_folder_component(seg, "Retro")
+    return "Retro"
+
+
+def game_folder_name(clean: str) -> str:
+    """Pasta do jogo sanitizada p/ FATX; nome exibido/rom.txt nao muda."""
+    return _sanitize_folder_component(clean, "Jogo")
+
+
 def fnv1a(text: str) -> int:
     h = 0x811C9DC5
     for b in text.encode("utf-8", "replace"):
@@ -369,7 +403,8 @@ def emit_series360(games_tids, args):
     for game, tid in games_tids:
         nome_col = game["display"] if args.colecao_por_sistema else "Retrogames"
         console_path = (args.console_retro.rstrip("\\/") + "\\" +
-                        game["display"] + "\\" + game["clean"] + "\\default.xex")
+                        system_folder_name(game["display"]) + "\\" +
+                        game_folder_name(game["clean"]) + "\\default.xex")
         collections.setdefault(nome_col, []).append(console_path)
         nomes.append(f"T{tid:08X}|{game['clean']}")
         faixas.append(f"T{tid:08X}|3")  # 3=homebrew observado; conferir
@@ -505,8 +540,10 @@ def main(argv=None):
     for game in games:
         tid = assign_title_id(game["system"], game["clean"], table)
         games_tids.append((game, tid))
-        dest = out / game["display"] / game["clean"]
-        print(f"{game['display']}/{game['clean']}  titleid={tid:08X}  "
+        dest = out / system_folder_name(game["display"]) / \
+            game_folder_name(game["clean"])
+        print(f"{system_folder_name(game['display'])}/"
+              f"{game_folder_name(game['clean'])}  titleid={tid:08X}  "
               f"core={game['core']}  rom={game['rom_file'].name}")
         if args.dry_run:
             continue
