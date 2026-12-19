@@ -145,7 +145,7 @@ bool App::libraryFrame(const PadState& pad){
 static void hint(QuadBatcher& batch,const Assets& assets,int fontTex,
                  float x,const std::string& text,
                  std::uint32_t color){
-  drawTextQuads(batch,assets.font(),15,text,x,696,color,fontTex);
+  drawTextQuads(batch,assets.font(),15,text,x,700,color,fontTex);
 }
 void App::drawLibrary(QuadBatcher& batch){
   if(libCats_.empty()) rebuildLibrary();
@@ -161,10 +161,10 @@ void App::drawLibrary(QuadBatcher& batch){
     for(int i=first;i<(int)libCats_.size();i++){
       bool sel=i==lib_.category;
       bool zoneFocus=sel&&lib_.zone==LibraryZone::Categories;
-      if(sel) batch.solid({th::kLibCatX-14,y-26,244,34},
+      if(sel) batch.solid({th::kLibCatX-14,y-24,244,34},
           zoneFocus?0xFFF2F7EEu:0xFF22303Eu,6);
       if(zoneFocus)  // borda verde da foto
-        batch.solid({th::kLibCatX-14,y-26,244,3},th::kLibFocus);
+        batch.solid({th::kLibCatX-14,y-24,244,3},th::kLibFocus);
       std::string label=truncateText(assets_.font(),17,
           libCats_[i].label,170);
       drawTextQuads(batch,assets_.font(),17,label,th::kLibCatX,y,
@@ -261,16 +261,16 @@ void App::drawLibrary(QuadBatcher& batch){
   if(const LibraryItem* it=focusedLibraryItem()){
     drawTextQuads(batch,assets_.font(),20,
         truncateText(assets_.font(),20,it->game.name,520),
-        gridX,668,0xFFFFFFFFu,fontTextureId_);
+        gridX,672,0xFFFFFFFFu,fontTextureId_);
     float nameW=measureText(assets_.font(),20,
         truncateText(assets_.font(),20,it->game.name,520));
     drawTextQuads(batch,assets_.font(),15,it->categoryLabel,
-        gridX+nameW+18,668,0xFF8FA3B8u,fontTextureId_);
+        gridX+nameW+18,672,0xFF8FA3B8u,fontTextureId_);
   }
   if(!retroStatus_.empty())
     drawTextQuads(batch,assets_.font(),15,
-        truncateText(assets_.font(),15,retroStatus_,560),
-        gridX,646,0xFFFFFF00u,fontTextureId_);
+        truncateText(assets_.font(),15,retroStatus_,760),
+        gridX,644,0xFFFFFF00u,fontTextureId_);
   // Rodape de dicas com icones dos botoes (foto).
   auto foot=[&](float x,std::uint32_t btn,const std::string& text,
                 std::uint32_t color){
@@ -305,16 +305,20 @@ void App::drawGameOptions(QuadBatcher& batch){
     if(tex>=0) batch.image({0,0,th::kCanvasW,th::kCanvasH},tex,
                            {0,0,1,1},0.35f);
     batch.solid({0,0,th::kCanvasW,th::kCanvasH},0x99000000u); }
-  // Capa a esquerda + selos (tempo, recencia, save/state).
-  drawTile(batch,{69,150,190,268},g,false,0.0f);
-  float sy=452;
+  // Layout deterministico 1280x720 margem 69 (foto 2026-12-19:
+  // grupos sobrepostos e descricao cortada): capa 69..249,
+  // acoes 278..790, descricao 822..1211, rodape em 700.
+  drawTile(batch,{69,140,180,254},g,false,0.0f);
+  float sy=410;
   auto seal=[&](std::uint32_t ic,const std::string& text){
-    batch.solid({69,sy,190,36},0xCC1B2634u,18);
-    drawIcon(batch,assets_.font(),ic,20,84,sy+28,0xFFD7E2EEu,
+    if(sy>610) return;
+    batch.solid({69,sy,180,34},0xCC1B2634u,17);
+    drawIcon(batch,assets_.font(),ic,20,82,sy+27,0xFFD7E2EEu,
              fontTextureId_);
-    drawTextQuads(batch,assets_.font(),15,text,112,sy+24,
-                  0xFFFFFFFFu,fontTextureId_);
-    sy+=46;
+    drawTextQuads(batch,assets_.font(),15,
+        truncateText(assets_.font(),15,text,128),110,sy+23,
+        0xFFFFFFFFu,fontTextureId_);
+    sy+=42;
   };
   if(g.playSeconds>0){
     std::uint64_t m=g.playSeconds/60;
@@ -326,82 +330,84 @@ void App::drawGameOptions(QuadBatcher& batch){
   if(g.hasState) seal(icon::kPlay,"continuar (state)");
   else if(g.hasSave) seal(icon::kCheck,"save presente");
   if(g.hasCheat) seal(icon::kStar,"cheats");
-  // Titulo + categoria/ID.
-  float x=292;
+  const float x=278,colW=250,gap=12,rowH=42;
   drawTextQuads(batch,assets_.font(),34,
-      truncateText(assets_.font(),34,g.name,560),x,196,
+      truncateText(assets_.font(),34,g.name,512),x,182,
       0xFFFFFFFFu,fontTextureId_);
-  char idLine[96];
+  char idLine[128];
   std::snprintf(idLine,sizeof idLine,"%s  -  ID %08X",
                 it->categoryLabel.c_str(),g.titleId);
-  drawTextQuads(batch,assets_.font(),15,idLine,x,224,0xFFB9C6D4u,
-                fontTextureId_);
-  // Acoes: Jogar largo, resto em grade 2 colunas agrupada.
-  float colW=262,rowH=46,gap=14,gy=248;
-  std::string lastGroup;
-  for(size_t i=0;i<opts.size();i++){
-    bool wide=opts[i].id=="jogar";
-    if(!wide&&opts[i].group!=lastGroup){
-      lastGroup=opts[i].group;
-      drawTextQuads(batch,assets_.font(),15,lastGroup,x,gy+16,
-                    0xFF8FA3B8u,fontTextureId_);
-      batch.solid({x+measureText(assets_.font(),15,lastGroup)+12,
-                   gy+11,2*colW+gap-
-                   measureText(assets_.font(),15,lastGroup)-12,1},
-                  0xFF3A4A5Au);
-      gy+=28;
-    }
-    int col=wide?0:(int)((i-1)%2);
-    float bx=x+col*(colW+gap);
-    float by=wide?gy:gy+((int)(i-1)/2)*(rowH+8);
-    float bw2=wide?2*colW+gap:colW;
+  drawTextQuads(batch,assets_.font(),15,
+      truncateText(assets_.font(),15,idLine,512),x,210,
+      0xFFB9C6D4u,fontTextureId_);
+  auto button=[&](size_t i,float bx,float by,float bw){
     bool sel=(int)i==gameModalField_;
-    batch.solid({bx,by,bw2,rowH},
-        sel?0xFFFFFFFFu:0xCC2A3A4Au,6);
-    if(sel) batch.solid({bx,by,bw2,3},th::kLibFocus,1);
-    drawIcon(batch,assets_.font(),opts[i].icon,22,bx+16,by+34,
+    batch.solid({bx,by,bw,rowH},sel?0xFFFFFFFFu:0xCC2A3A4Au,6);
+    if(sel) batch.solid({bx,by,bw,3},th::kLibFocus,1);
+    drawIcon(batch,assets_.font(),opts[i].icon,22,bx+14,by+32,
         sel?0xFF14202Cu:0xFFFFFFFFu,fontTextureId_);
+    // Baseline by+29: glifo 15 centrado na barra de 42.
     drawTextQuads(batch,assets_.font(),15,
-        truncateText(assets_.font(),15,opts[i].label,bw2-58),
-        bx+48,by+30,sel?0xFF14202Cu:0xFFFFFFFFu,fontTextureId_);
-    if(wide) gy+=rowH+18;
-    else if(col==1||i+1==opts.size()) { /* linha fechada */ }
+        truncateText(assets_.font(),15,opts[i].label,bw-54),
+        bx+46,by+29,sel?0xFF14202Cu:0xFFFFFFFFu,fontTextureId_);
+  };
+  float gy=228;
+  size_t i=0;
+  if(!opts.empty()&&opts[0].id=="jogar"){
+    button(0,x,gy,2*colW+gap); gy+=rowH+16; i=1;
   }
-  // Descricao a direita (sinopse/formato do console).
-  float dx=880,dw=th::kCanvasW-th::kMarginX-dx;
-  drawTextQuads(batch,assets_.font(),15,it->categoryLabel,dx,224,
-                0xFFB9C6D4u,fontTextureId_);
+  while(i<opts.size()){
+    std::string group=opts[i].group;
+    drawTextQuads(batch,assets_.font(),15,group,x,gy+14,
+                  0xFF8FA3B8u,fontTextureId_);
+    float gw=measureText(assets_.font(),15,group);
+    batch.solid({x+gw+12,gy+9,2*colW+gap-gw-12,1},0xFF3A4A5Au);
+    gy+=24;
+    int col=0;
+    while(i<opts.size()&&opts[i].group==group){
+      button(i,x+col*(colW+gap),gy,colW);
+      i++; col++;
+      if(col==2){ col=0; gy+=rowH+8; }
+    }
+    if(col==1) gy+=rowH+8;
+    gy+=12;
+  }
+  // Descricao a direita, dentro da margem (822..1211).
+  const float dx=822,dw=th::kCanvasW-th::kMarginX-dx;
+  drawTextQuads(batch,assets_.font(),15,
+      truncateText(assets_.font(),15,it->categoryLabel,dw),dx,182,
+      0xFFB9C6D4u,fontTextureId_);
   std::string desc=it->description;
   if(desc.empty()&&g.platform==Platform::Retro)
     desc="Jogo retro via Salvia. Opcoes de shader, patch e "
          "controle no modal retro.";
-  float dy=256;
+  float dy=214;
   std::string line,word;
   auto flush=[&](){
     if(line.empty()) return;
     drawTextQuads(batch,assets_.font(),15,line,dx,dy,
                   0xFFE8EEF4u,fontTextureId_);
-    dy+=24; line.clear();
+    dy+=23; line.clear();
   };
-  for(size_t i=0;i<=desc.size();i++){
-    if(i==desc.size()||desc[i]==' '){
+  for(size_t k=0;k<=desc.size();k++){
+    if(k==desc.size()||desc[k]==' '||desc[k]=='\n'){
       std::string cand=line.empty()?word:line+" "+word;
       if(measureText(assets_.font(),15,cand)>dw&&!line.empty()){
         flush(); line=word;
       } else line=cand;
       word.clear();
-      if(dy>600) break;
-    } else word+=desc[i];
+      if(k<desc.size()&&desc[k]=='\n') flush();
+      if(dy>520) break;
+    } else word+=desc[k];
   }
   flush();
   { int cw=0,ch=0;  // cartucho/midia do Salvia, se houver
     int tex=pngTexture(g.cartPath,cw,ch);
-    if(tex>=0&&cw>0&&ch>0){
+    if(tex>=0&&cw>0&&ch>0&&dy<560){
       float tw=150.0f,th2=tw*ch/cw;
-      if(th2>170){ th2=170; tw=th2*cw/ch; }
-      batch.image({dx,dy+16,tw,th2},tex,{0,0,1,1});
+      if(th2>150){ th2=150; tw=th2*cw/ch; }
+      batch.image({dx,dy+10,tw,th2},tex,{0,0,1,1});
     } }
-  // Rodape do modal com icones dos botoes.
   drawIcon(batch,assets_.font(),icon::kBtnA,22,69,704,
            0xFFFFFFFFu,fontTextureId_);
   hint(batch,assets_,fontTextureId_,97,"Selecionar",0xFFD7E2EEu);

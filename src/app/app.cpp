@@ -70,9 +70,11 @@ bool App::init(){
   const Font& font=assets_.font();
   fontTextureId_=platform_.uploadTexture(font.atlasW,font.atlasH,true,
                                          font.atlas.data());
-  std::printf("metrone: fonte %s atlas %dx%d subfontes=%u textura=%d\n",
+  std::printf("metrone: fonte %s atlas %dx%d subfontes=%u "
+              "icones=%u textura=%d\n",
               assets_.fontFromFile()?"do arquivo":"FALLBACK (sem assets?)",
               font.atlasW,font.atlasH,(unsigned)font.subfonts.size(),
+              font.icons()?(unsigned)font.icons()->glyphs.size():0u,
               fontTextureId_);
   return true;
 }

@@ -376,7 +376,7 @@ int main(){
     w32(0x46474B50u); w32(2); pack+=png;
     std::uint32_t idx=(std::uint32_t)pack.size();
     w32(1);
-    std::string name="box2d\\Vectorman.png";
+    std::string name="box2d/Vectorman (USA).png";
     w32((std::uint32_t)name.size()); pack+=name;
     w32(0); w64(0); w64(png.size()); w32(idx);
     RetroTabSystem sysPk; sysPk.id="genesis";

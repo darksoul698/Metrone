@@ -60,6 +60,40 @@ bool parseFont(const std::uint8_t* d,size_t size,Font& out){
   out=std::move(f);
   return true;
 }
+int mergeIconFont(Font& font,const Font& icons){
+  if(!font.valid()||icons.subfonts.empty()||icons.atlas.empty())
+    return 0;
+  const Subfont* best=nullptr;
+  for(const Subfont& sf:icons.subfonts)
+    if(!best||sf.nominal>best->nominal) best=&sf;
+  if(!best||best->glyphs.empty()) return 0;
+  int newW=std::max(font.atlasW,icons.atlasW);
+  int newH=font.atlasH+icons.atlasH;
+  if(newW>4096||newH>4096) return 0;
+  std::vector<std::uint8_t> atlas((size_t)newW*newH,0);
+  for(int y=0;y<font.atlasH;y++)
+    std::copy_n(font.atlas.begin()+(size_t)y*font.atlasW,
+                font.atlasW,atlas.begin()+(size_t)y*newW);
+  for(int y=0;y<icons.atlasH;y++)
+    std::copy_n(icons.atlas.begin()+(size_t)y*icons.atlasW,
+                icons.atlasW,
+                atlas.begin()+(size_t)(font.atlasH+y)*newW);
+  Subfont merged=*best;
+  // Nominal na escala do atlas da fonte (HD=150%): drawIcon
+  // normaliza por scalePct, entao o nominal acompanha.
+  merged.nominal=std::max(1,best->nominal*font.scalePct/100);
+  merged.ascent=merged.nominal;
+  merged.lineHeight=merged.nominal+4;
+  for(Glyph& g:merged.glyphs) g.y+=font.atlasH;
+  while((int)font.subfonts.size()<=af::kIconSubfont){
+    Subfont pad; pad.nominal=15; pad.ascent=12; pad.lineHeight=18;
+    font.subfonts.push_back(pad);
+  }
+  font.subfonts[af::kIconSubfont]=merged;
+  font.atlasW=newW; font.atlasH=newH;
+  font.atlas=std::move(atlas);
+  return (int)merged.glyphs.size();
+}
 Font fallbackFont(){
   Font f; f.atlasW=256; f.atlasH=256; f.fallback=true;
   f.atlas.assign((size_t)f.atlasW*f.atlasH,0);

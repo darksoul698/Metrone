@@ -28,6 +28,13 @@ struct Font {
 // tocar no destino alem do necessario. Limites sanos contra arquivo
 // corrompido (atlas <= 4096x4096, subfontes <= 32, glifos <= 4096).
 bool parseFont(const std::uint8_t* data,size_t size,Font& out);
+// Funde a subfonte de icones Fluent (assets/icones/icones.bin,
+// codepoints 0xE000+) no atlas da fonte de texto, empilhando os
+// atlas A8 e substituindo a subfonte de icones (indice 10).
+// Sem isso drawIcon nao acha glifo: a fonte de texto so traz 20
+// formas antigas 0xE700+ (foto 2026-12-19, icones invisiveis).
+// Retorna quantos glifos de icone entraram (0 = nao fundiu).
+int mergeIconFont(Font& font,const Font& icons);
 // Placeholder minimo embutido: glifos-caixa ASCII com avancos plausiveis.
 // Asset ausente/corrompido nunca derruba a dash.
 Font fallbackFont();

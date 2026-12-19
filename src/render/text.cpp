@@ -50,7 +50,11 @@ float drawTextQuads(QuadBatcher& batch,const Font& font,int nominal,
     if(!g) continue;
     if(g->w>0&&g->h>0&&cp!=0x20){
       DrawQuad q;
-      q.rect={pen+g->offX*k,baselineY-(sf->ascent-g->offY)*k,
+      // offY do .bin = ascent+bboxTop (pack_font.py): topo do
+      // glifo = baseline-ascent+bboxTop. A formula antiga punha
+      // o texto um ascent abaixo da baseline (texto no pe dos
+      // botoes, foto 2026-12-19).
+      q.rect={pen+g->offX*k,baselineY+(g->offY-2*sf->ascent)*k,
               g->w*k,g->h*k};
       q.uv={(float)g->x/font.atlasW,(float)g->y/font.atlasH,
             (float)(g->x+g->w)/font.atlasW,
@@ -66,10 +70,18 @@ float drawIcon(QuadBatcher& batch,const Font& font,
                std::uint32_t codepoint,float size,float x,
                float baselineY,std::uint32_t argb,int atlasTextureId){
   const Subfont* sf=font.icons();
-  if(!sf||font.atlasW<=0||font.atlasH<=0) return 0;
-  const Glyph* g=sf->find(codepoint);
-  if(!g||g->w<=0||g->h<=0) return 0;
-  float k=size/(float)sf->nominal*100.0f/font.scalePct;
+  const Glyph* g=(sf&&font.atlasW>0&&font.atlasH>0)
+      ?sf->find(codepoint):nullptr;
+  if(!g||g->w<=0||g->h<=0){
+    // Sem glifo: marcador simples (losango) em vez de nada, p/
+    // o buraco ficar visivel e diagnosticavel na TV.
+    float m=size*0.28f;
+    DrawQuad q; q.argb=argb; q.textureId=-1;
+    q.rect={x+m,baselineY-size+m,size-2*m,size-2*m};
+    q.radius=(size-2*m)*0.5f;
+    batch.push(q);
+    return size;
+  }
   DrawQuad q;
   q.rect={x,baselineY-size,size,size};
   q.uv={(float)g->x/font.atlasW,(float)g->y/font.atlasH,

@@ -292,49 +292,102 @@ static bool readArtPng(IStateFiles& files,const std::string& alias,
   return false;
 }
 
-// Arte do Salvia: 1) images.bin empacotado (box2d/<stem>.png dentro
-// do pacote, formato v2: magic+versao+blob+indice+indexOffset);
-// 2) solta em assets/<emu>/box2d|cart|snap|snaptit. Variantes de
-// nome/regiao: stem da ROM, nome do jogo, + (USA)/(USA, Europe)/...
-// Sem isso Vectorman.SMD procurava so Vectorman.png e caia no
-// procedural mesmo com arte baixada (foto 2026-12-19).
-static bool readPackedArt(IStateFiles& files,
-                          const std::string& assetsDir,
-                          const std::string& rel,RgbaImage& out){
-  if(assetsDir.empty()) return false;
-  std::string bytes;
-  bool got=false;
-  for(const std::string& cand:
-      devicePathCandidates(joinWin(assetsDir,"images.bin")))
-    if(files.readText(cand,bytes)){ got=true; break; }
-  if(!got||bytes.size()<16) return false;
-  auto u32=[&](size_t o){ return (std::uint32_t)(std::uint8_t)bytes[o]|
-    ((std::uint32_t)(std::uint8_t)bytes[o+1]<<8)|
-    ((std::uint32_t)(std::uint8_t)bytes[o+2]<<16)|
-    ((std::uint32_t)(std::uint8_t)bytes[o+3]<<24); };
-  if(u32(0)!=0x46474B50u) return false;
-  size_t idx=u32(bytes.size()-4);
-  if(idx+4>bytes.size()) return false;
-  std::uint32_t count=u32(idx); size_t o=idx+4;
-  std::string want=lower2(rel);
-  for(std::uint32_t i=0;i<count&&o+4<=bytes.size();i++){
-    std::uint32_t nl=u32(o); o+=4;
-    if(o+nl+4>bytes.size()) return false;
-    std::string name=bytes.substr(o,nl); o+=nl;
-    std::uint32_t tl=u32(o); o+=4+tl;
-    if(o+16>bytes.size()) return false;
-    auto u64=[&](size_t q){ std::uint64_t v=0;
-      for(int k=7;k>=0;k--) v=(v<<8)|(std::uint8_t)bytes[q+k];
-      return v; };
-    std::uint64_t off=u64(o),size=u64(o+8); o+=16;
-    std::string norm=name;
-    for(char& c:norm) if(c=='/') c='\\';
-    // offset do indice e dentro do blob: posicao no arquivo =
-    // HEADER_SIZE(8)+offset (FilePackage do Salvia). Sem o +8 a
-    // arte empacotada nunca decodificava (teste 2026-12-19).
-    if(lower2(norm)==want&&8+off+size<=bytes.size())
-      return decodePng(bytes.substr((size_t)(8+off),(size_t)size),out);
+// Arte do Salvia: 1) images.bin empacotado (FilePackage v2:
+// magic+versao+blob+indice+indexOffset no fim); 2) solta em
+// assets/<emu>/box2d|cart|snap|snaptit. Log detalhado no
+// metrone.log (foto 2026-12-19: capa seguiu procedural mesmo
+// apos a correcao do offset; sem log nao da p/ saber se e
+// pacote ausente, entrada com outro nome ou decode falhando).
+struct PackedEntry{ std::string name; std::uint64_t off=0,size=0; };
+struct PackedArt{ std::string bytes; std::vector<PackedEntry> entries;
+                  bool loaded=false; };
+static std::string normArtName(std::string s){
+  s=lower2(s);
+  std::string out;
+  for(char c:s) if(std::isalnum((unsigned char)c)) out+=c;
+  return out;
+}
+static PackedArt loadPackedArt(IStateFiles& files,
+                               const std::string& assetsDir,
+                               const std::string& stem){
+  PackedArt pk;
+  std::string path=joinWin(assetsDir,"images.bin");
+  for(const std::string& cand:devicePathCandidates(path))
+    if(files.readText(cand,pk.bytes)){ pk.loaded=true; break; }
+  if(!pk.loaded){
+    std::printf("metrone: arte pacote ausente %s\n",path.c_str());
+    return pk;
   }
+  const std::string& b=pk.bytes;
+  auto u32=[&](size_t o){ return (std::uint32_t)(std::uint8_t)b[o]|
+    ((std::uint32_t)(std::uint8_t)b[o+1]<<8)|
+    ((std::uint32_t)(std::uint8_t)b[o+2]<<16)|
+    ((std::uint32_t)(std::uint8_t)b[o+3]<<24); };
+  if(b.size()<16||u32(0)!=0x46474B50u){
+    std::printf("metrone: arte pacote invalido %s bytes=%u "
+                "magic=%08X\n",path.c_str(),(unsigned)b.size(),
+                b.size()>=4?u32(0):0u);
+    pk.loaded=false; return pk;
+  }
+  size_t idx=u32(b.size()-4);
+  if(idx+4>b.size()){
+    std::printf("metrone: arte pacote indice fora %s idx=%u "
+                "bytes=%u\n",path.c_str(),(unsigned)idx,
+                (unsigned)b.size());
+    pk.loaded=false; return pk;
+  }
+  std::uint32_t count=u32(idx); size_t o=idx+4;
+  for(std::uint32_t i=0;i<count&&o+4<=b.size();i++){
+    std::uint32_t nl=u32(o); o+=4;
+    if(o+nl+4>b.size()) break;
+    std::string name=b.substr(o,nl); o+=nl;
+    std::uint32_t tl=u32(o); o+=4+tl;
+    if(o+16>b.size()) break;
+    auto u64=[&](size_t q){ std::uint64_t v=0;
+      for(int k=7;k>=0;k--) v=(v<<8)|(std::uint8_t)b[q+k];
+      return v; };
+    PackedEntry e; e.name=name; e.off=u64(o); e.size=u64(o+8);
+    o+=16;
+    pk.entries.push_back(e);
+  }
+  std::printf("metrone: arte pacote %s bytes=%u entradas=%u\n",
+              path.c_str(),(unsigned)b.size(),
+              (unsigned)pk.entries.size());
+  std::string stemNorm=normArtName(stem);
+  int shown=0;
+  for(const PackedEntry& e:pk.entries)
+    if(normArtName(e.name).find(stemNorm)!=std::string::npos&&
+       shown<12){
+      std::printf("metrone: arte entrada '%s' off=%u size=%u\n",
+                  e.name.c_str(),(unsigned)e.off,
+                  (unsigned)e.size);
+      shown++;
+    }
+  if(!shown)
+    std::printf("metrone: arte nenhuma entrada com '%s' no "
+                "pacote\n",stem.c_str());
+  return pk;
+}
+static bool decodePackedEntry(const PackedArt& pk,
+                              const PackedEntry& e,RgbaImage& out){
+  // offset do indice e dentro do blob: arquivo = HEADER(8)+off.
+  if(8+e.off+e.size>pk.bytes.size()){
+    std::printf("metrone: arte entrada '%s' fora do pacote "
+                "off=%u size=%u bytes=%u\n",e.name.c_str(),
+                (unsigned)e.off,(unsigned)e.size,
+                (unsigned)pk.bytes.size());
+    return false;
+  }
+  std::string data=pk.bytes.substr((size_t)(8+e.off),
+                                   (size_t)e.size);
+  if(decodePng(data,out)) return true;
+  std::printf("metrone: arte decode falhou '%s' size=%u "
+              "inicio=%02X %02X %02X %02X\n",e.name.c_str(),
+              (unsigned)e.size,
+              data.size()>0?(unsigned)(std::uint8_t)data[0]:0u,
+              data.size()>1?(unsigned)(std::uint8_t)data[1]:0u,
+              data.size()>2?(unsigned)(std::uint8_t)data[2]:0u,
+              data.size()>3?(unsigned)(std::uint8_t)data[3]:0u);
   return false;
 }
 static bool findSalviaArt(IStateFiles& files,const Config& cfg,
@@ -352,12 +405,13 @@ static bool findSalviaArt(IStateFiles& files,const Config& cfg,
                        " (World)"," (Japan)"," (Brazil)"}){
     add(stem+reg); add(game.name+reg); }
   std::vector<std::string> dirs;
-  if(!sys.assetsDir.empty()) dirs.push_back(sys.assetsDir);
-  dirs.push_back(cfg.retroCoresDir+"\\assets\\"+game.systemId);
-  dirs.push_back(cfg.retroCoresDir+"\\assets\\"+
-                 retroRomFolder(game.systemId));
-  // Pasta do emu no Salvia pode usar outro nome (megadrive x
-  // genesis, mastersystem x sms...): candidatos por apelido.
+  auto addDir=[&](const std::string& d){
+    if(!d.empty()&&std::find(dirs.begin(),dirs.end(),d)==dirs.end())
+      dirs.push_back(d); };
+  addDir(sys.assetsDir);
+  addDir(cfg.retroCoresDir+"\\assets\\"+game.systemId);
+  addDir(cfg.retroCoresDir+"\\assets\\"+
+         retroRomFolder(game.systemId));
   static const std::map<std::string,std::vector<std::string>>
       kAssetAliases={{"genesis",{"megadrive","mega-drive"}},
         {"sms",{"mastersystem","master-system"}},
@@ -369,24 +423,62 @@ static bool findSalviaArt(IStateFiles& files,const Config& cfg,
   auto al=kAssetAliases.find(game.systemId);
   if(al!=kAssetAliases.end())
     for(const std::string& a:al->second)
-      dirs.push_back(cfg.retroCoresDir+"\\assets\\"+a);
+      addDir(cfg.retroCoresDir+"\\assets\\"+a);
+  std::printf("metrone: arte busca jogo=%s rom=%s sistema=%s "
+              "assetsDir=%s\n",game.name.c_str(),romFile.c_str(),
+              game.systemId.c_str(),
+              sys.assetsDir.empty()?"(vazio)":sys.assetsDir.c_str());
   struct Kind{ const char* dir; const char* label; };
-  for(Kind k:std::vector<Kind>{{"box2d","box2d"},{"cart","cartucho"},
+  const Kind kinds[]={{"box2d","box2d"},{"cart","cartucho"},
       {"cartridge","cartucho"},{"box3d","cartucho"},
-      {"snap","snap"},{"snaptit","snap"}})
+      {"snap","snap"},{"snaptit","snap"}};
+  std::vector<PackedArt> packs;
+  for(const std::string& d:dirs)
+    packs.push_back(loadPackedArt(files,d,stem));
+  int looseTried=0;
+  for(const Kind& k:kinds){
+    // 1) empacotado: casa por basename normalizado (aceita
+    //    'box2d/Vectorman (USA).png', 'Vectorman.png', etc.)
+    for(size_t di=0;di<dirs.size();di++){
+      const PackedArt& pk=packs[di];
+      if(!pk.loaded) continue;
+      for(const PackedEntry& e:pk.entries){
+        std::string norm=e.name;
+        for(char& c:norm) if(c=='/') c='\\';
+        std::string low=lower2(norm);
+        bool inKind=low.rfind(std::string(k.dir)+"\\",0)==0||
+                    low.find("\\"+std::string(k.dir)+"\\")!=
+                        std::string::npos||
+                    low.find('\\')==std::string::npos;
+        if(!inKind) continue;
+        std::string base=fileStem(lastComponent(norm));
+        bool match=false;
+        for(const std::string& n:names)
+          if(normArtName(base)==normArtName(n)) match=true;
+        if(match&&decodePackedEntry(pk,e,art)){
+          kind=k.label;
+          std::printf("metrone: arte %s empacotada %s '%s'\n",
+                      k.label,dirs[di].c_str(),e.name.c_str());
+          return true;
+        }
+      }
+    }
+    // 2) solta nos assets
     for(const std::string& d:dirs)
       for(const std::string& n:names){
         std::string rel=std::string(k.dir)+"\\"+n+".png";
-        if(readPackedArt(files,d,rel,art)||
-           readArtPng(files,joinWin(d,rel),art)){
+        looseTried++;
+        if(readArtPng(files,joinWin(d,rel),art)){
           kind=k.label;
-          std::printf("metrone: arte %s em %s\\%s\n",k.label,
+          std::printf("metrone: arte %s solta %s\\%s\n",k.label,
                       d.c_str(),rel.c_str());
           return true;
         }
       }
-  std::printf("metrone: arte nao achada; esperado box2d\\%s.png "
-              "em %s (ou images.bin)\n",stem.c_str(),
+  }
+  std::printf("metrone: arte nao achada jogo=%s tentados_soltos=%d "
+              "esperado box2d\\%s.png em %s\n",game.name.c_str(),
+              looseTried,stem.c_str(),
               dirs.empty()?"?":dirs[0].c_str());
   return false;
 }
@@ -476,9 +568,7 @@ RetroGenerateResult generateRetroShortcut(
             ", arte "+artKind+
             (coverOk?")":", CAPA FALHOU)");
   if(std::string(artKind)=="procedural")
-    r.message+="; sem arte no Salvia, esperado box2d\\"+
-        fileStem(lastComponent(game.path))+
-        ".png nos assets dele (fila download libretro)";
+    r.message+="; sem arte (ver metrone.log)";
   if(!coverOk) r.ok=false;
   return r;
 }

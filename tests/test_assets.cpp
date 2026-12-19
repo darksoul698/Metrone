@@ -64,6 +64,25 @@ int main(){
   // Manager com disco real + cache
   Assets real;
   CHECK(real.loadFont(cfg)&&real.fontFromFile());
+  // Icones Fluent fundidos do icones.bin (regressao foto
+  // 2026-12-19: fonte de texto so tinha 0xE700+, icones 0xE000+
+  // ficavam invisiveis).
+  CHECK(real.font().icons()&&
+        real.font().icons()->glyphs.size()>100);
+  CHECK(real.font().icons()->find(0xE000));
+  { QuadBatcher ib;
+    CHECK(drawIcon(ib,real.font(),0xE000,22,10,40,0xFFFFFFFFu,7)==22);
+    CHECK(ib.quads().size()==1&&ib.quads()[0].textureId==7);
+    // Sem glifo: marcador solido, nunca nada.
+    QuadBatcher mb;
+    CHECK(drawIcon(mb,real.font(),0xE999,22,10,40,0xFFFFFFFFu,7)==22);
+    CHECK(mb.quads().size()==1&&mb.quads()[0].textureId==-1); }
+  // Baseline: topo do 'A' acima da baseline (formula antiga
+  // punha o texto um ascent abaixo, no pe dos botoes).
+  { QuadBatcher tb;
+    drawTextQuads(tb,real.font(),15,"A",0,100,0xFFFFFFFFu,7);
+    CHECK(tb.quads().size()==1&&tb.quads()[0].rect.y<100&&
+          tb.quads()[0].rect.y>80); }
   CHECK(!real.banner(cfg,Platform::Xbox360).fallback);
   CHECK(&real.banner(cfg,Platform::Xbox360)==&real.banner(cfg,Platform::Xbox360));
   // Config: chaves novas ida-e-volta e caminhos

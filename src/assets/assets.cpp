@@ -36,12 +36,14 @@ bool Assets::loadFont(const Config& cfg){
      parseFont(bytes.data(),bytes.size(),parsed)){
     font_=std::move(parsed);
     fontFromFile_=true;
+    mergeIcons();
     return true;
   }
   std::printf("assets: fonte %s ausente/corrompida, usando fallback\n",
               fontAssetPath(cfg).c_str());
   font_=fallbackFont();
   fontFromFile_=false;
+  mergeIcons();
   return false;
 }
 const Image& Assets::banner(const Config& cfg,Platform platform){
@@ -56,5 +58,16 @@ const Image& Assets::banner(const Config& cfg,Platform platform){
     img=fallbackBanner(platform);
   }
   return banners_.emplace(path,std::move(img)).first->second;
+}
+} // namespace metrone
+
+namespace metrone {
+void Assets::mergeIcons(){
+  std::vector<std::uint8_t> bytes; Font icons;
+  int n=0;
+  if(reader_("assets/icones/icones.bin",bytes)&&
+     parseFont(bytes.data(),bytes.size(),icons))
+    n=mergeIconFont(font_,icons);
+  std::printf("metrone: icones Fluent %d glifo(s) na fonte\n",n);
 }
 } // namespace metrone

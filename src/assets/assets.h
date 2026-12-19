@@ -30,6 +30,7 @@ class Assets {
   const Image& banner(const Config& cfg,Platform platform);
   void clearCache(){ banners_.clear(); }
  private:
+  void mergeIcons();
   FileReader reader_;
   Font font_=fallbackFont();
   bool fontFromFile_=false;
