@@ -76,3 +76,51 @@ class TestGenerator(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSeries360(unittest.TestCase):
+    def test_merge_colecoes_preserva_e_nao_duplica(self):
+        from gerar_rom_xex import merge_colecoes
+        old = "#0 Favoritos\nHdd1:\\Games\\X\\default.xex\n#1000 Minha\nUsb0:\\A\\default.xex\n"
+        out = merge_colecoes(old, {"Retrogames": [r"Usb0:\Retro\SNES\Jogo\default.xex"]})
+        self.assertIn("#0 Favoritos", out)
+        self.assertIn("#1001 Retrogames", out)
+        out2 = merge_colecoes(out, {"Retrogames": [r"Usb0:\Retro\SNES\Jogo\default.xex"]})
+        self.assertEqual(out, out2)
+
+    def test_s3art_roundtrip_e_tamanhos(self):
+        import s3art
+        from PIL import Image
+        img = Image.new("RGB", (100, 80), (200, 40, 40))
+        capa = s3art.capa_bin(img)
+        self.assertEqual(len(capa), 127208)
+        self.assertEqual(s3art.parse_header(capa), (b"S3DV", 424, 600))
+        fundo = s3art.fundo_bin(img)
+        self.assertEqual(len(fundo), 460808)
+        self.assertEqual(s3art.parse_header(fundo), (b"S3DB", 1280, 720))
+        dec = s3art.decode_dxt1(capa[8:], 424, 600)
+        r, g, b = dec.getpixel((10, 10))
+        self.assertGreater(r, 150); self.assertLess(g, 90)
+
+    def test_series360_pacote_e_backup(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "roms/snes").mkdir(parents=True)
+        (tmp / "roms/snes/Jogo Teste (USA).sfc").write_bytes(b"rom")
+        (tmp / "stub.xex").write_bytes(fake_xex())
+        s360 = tmp / "Series360"; s360.mkdir()
+        (s360 / "colecoes.txt").write_text("#0 Favoritos\nHdd1:\\X\\default.xex\n")
+        cmd = [sys.executable, str(Path(__file__).parent.parent / "tools/gerar_rom_xex.py"),
+               "--roms", str(tmp / "roms"), "--out", str(tmp / "Retro"),
+               "--stub", str(tmp / "stub.xex"), "--series360-dir", str(s360)]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        capas = list((s360 / "capas").glob("*.bin"))
+        self.assertEqual(len(capas), 1)
+        self.assertEqual(capas[0].stat().st_size, 127208)
+        self.assertTrue((s360 / "colecoes.txt.bak").exists())
+        self.assertIn("Retrogames", (s360 / "colecoes.txt").read_text())
+        self.assertIn("UPDATE ContentItems", (s360 / "descricoes-aurora.sql").read_text())
+        # segunda rodada: sem duplicar colecao
+        before = (s360 / "colecoes.txt").read_text()
+        self.assertEqual(subprocess.run(cmd, capture_output=True, text=True).returncode, 0)
+        self.assertEqual(before, (s360 / "colecoes.txt").read_text())

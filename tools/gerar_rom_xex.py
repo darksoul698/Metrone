@@ -20,6 +20,8 @@ opcoes=) para o Metrone mostrar/editar depois. Nada e baixado.
 """
 import argparse, hashlib, json, re, struct, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+import s3art
 
 # sistema (pasta no Salvia) -> (nome exibido, core .xex, extensoes)
 # Nomes de core sao os do pacote Salvia; conferir/ajustar com
@@ -41,6 +43,21 @@ SYSTEMS = {
     "arcade":  ("Arcade", "FBNeo.xex", {"zip", "7z"}),
 }
 TITLE_PREFIX = 0x4D540000  # "MT" + 16 bits de hash
+# Pasta libretro-thumbnails por sistema (convencao do src/retro).
+THUMB_SYSTEM = {
+    "nes": "Nintendo - Nintendo Entertainment System",
+    "snes": "Nintendo - Super Nintendo Entertainment System",
+    "genesis": "Sega - Mega Drive - Genesis",
+    "megadrive": "Sega - Mega Drive - Genesis",
+    "sms": "Sega - Master System - Mark III",
+    "gb": "Nintendo - Game Boy Color",
+    "gba": "Nintendo - Game Boy Advance",
+    "pce": "NEC - PC Engine - TurboGrafx 16",
+    "psx": "Sony - PlayStation",
+    "n64": "Nintendo - Nintendo 64",
+    "fbneo": "FBNeo - Arcade Games",
+    "arcade": "MAME",
+}
 
 
 def clean_name(stem: str) -> str:
@@ -139,6 +156,171 @@ def rom_txt(game, title_id, console_roms, console_salvia):
     )
 
 
+def _thumb_name(stem):
+    return re.sub(r'[&*/:<>?\\|]', "_", stem)
+
+
+def find_art(game, thumbs, kinds):
+    """Arte local ao lado da ROM ou no cache libretro-thumbnails."""
+    rom = game["rom_file"]
+    local = {"capa": [rom.with_suffix(".png"), rom.parent / (rom.stem + "-capa.png")],
+             "fundo": [rom.parent / (rom.stem + "-fundo.png"),
+                       rom.parent / (rom.stem + "-snap.png")]}
+    for kind in kinds:
+        for cand in local[kind]:
+            if cand.exists():
+                return cand
+    if thumbs:
+        base = Path(thumbs) / THUMB_SYSTEM.get(game["system"], "")
+        folders = {"capa": ["Named_Boxarts"], "fundo": ["Named_Snaps", "Named_Titles", "Named_Boxarts"]}
+        for kind in kinds:
+            for folder in folders[kind]:
+                for stem in (_thumb_name(rom.stem), _thumb_name(game["clean"])):
+                    cand = base / folder / (stem + ".png")
+                    if cand.exists():
+                        return cand
+    return None
+
+
+def art_image(game, thumbs, kind):
+    from PIL import Image
+    src = find_art(game, thumbs, [kind])
+    if src:
+        return Image.open(src)
+    w, h = (s3art.CAPA_W, s3art.CAPA_H) if kind == "capa" else (s3art.FUNDO_W, s3art.FUNDO_H)
+    return s3art.procedural(game["clean"], game["display"], w, h,
+                            game["system"] + "/" + game["clean"])
+
+
+def merge_colecoes(existing_text, collections):
+    """collections: {nome: [caminhos console]}. Retorna texto mesclado.
+
+    Preserva tudo que ja existe; cria a colecao com id livre (>=1001,
+    fora de 0=Favoritos/999=Ocultos) se faltar; nao duplica membro.
+    """
+    text = existing_text or ""
+    sections = []  # (id, nome, [membros])
+    cur = None
+    for line in text.splitlines():
+        m = re.match(r"#(\d+)\s+(.*)$", line.strip())
+        if m:
+            cur = (int(m.group(1)), m.group(2).strip(), [])
+            sections.append(cur)
+        elif line.strip() and cur is not None:
+            cur[2].append(line.strip())
+    used = {s[0] for s in sections}
+    for nome, members in collections.items():
+        target = next((s for s in sections if s[1].lower() == nome.lower()), None)
+        if target is None:
+            cid = 1001
+            while cid in used:
+                cid += 1
+            used.add(cid)
+            target = (cid, nome, [])
+            sections.append(target)
+        have = {m.lower() for m in target[2]}
+        for m in members:
+            if m.lower() not in have:
+                target[2].append(m)
+    out = []
+    for cid, nome, members in sections:
+        out.append(f"#{cid} {nome}")
+        out.extend(members)
+    return "\n".join(out) + "\n"
+
+
+def emit_series360(games_tids, args):
+    """Pacote Series360: capas/fundos .bin + trechos de mescla.
+
+    Com --series360-dir (copia da pasta dele no PC): grava arte em
+    capas//fundos/ (sem sobrescrever salvo --force-art) e mescla
+    colecoes.txt com backup colecoes.txt.bak. Sem ele: tudo vai para
+    <out>/series360/ como pacote + trechos para colar a mao.
+    nomes/faixas/descricoes vao sempre como trecho separado: a chave
+    de nomes.txt/faixas.txt e um id interno por copia (hash nao
+    fechado; existe forma T<TitleID> observada) e a descricao da
+    tela do jogo vem do banco do Aurora, nao de arquivo do Series360.
+    """
+    root = Path(args.series360_dir) if args.series360_dir else Path(args.out) / "series360"
+    collections = {}
+    nomes, faixas, descricoes = [], [], {}
+    for game, tid in games_tids:
+        nome_col = game["display"] if args.colecao_por_sistema else "Retrogames"
+        console_path = (args.console_retro.rstrip("\\/") + "\\" +
+                        game["display"] + "\\" + game["clean"] + "\\default.xex")
+        collections.setdefault(nome_col, []).append(console_path)
+        nomes.append(f"T{tid:08X}|{game['clean']}")
+        faixas.append(f"T{tid:08X}|3")  # 3=homebrew observado; conferir
+        desc_src = game["rom_file"].with_suffix(".txt")
+        descricoes[tid] = (desc_src.read_text(encoding="utf-8", errors="replace")
+                           if desc_src.exists() else
+                           f"{game['clean']} ({game['display']}) via Salvia.\n")
+        if args.dry_run:
+            print(f"  series360: capas/{tid:08X}.bin fundos/{tid:08X}.bin "
+                  f"colecao={nome_col}")
+            continue
+        for kind, sub, packer in (("capa", "capas", s3art.capa_bin),
+                                  ("fundo", "fundos", s3art.fundo_bin)):
+            dest = root / sub / f"{tid:08X}.bin"
+            if dest.exists() and not args.force_art:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(packer(art_image(game, args.thumbs, kind)))
+    if args.dry_run:
+        return
+    root.mkdir(parents=True, exist_ok=True)
+    if args.series360_dir:
+        col_path = root / "colecoes.txt"
+        old = col_path.read_text(encoding="utf-8", errors="replace") if col_path.exists() else ""
+        merged = merge_colecoes(old, collections)
+        if merged != old:
+            if col_path.exists():
+                (root / "colecoes.txt.bak").write_text(old, encoding="utf-8")
+            col_path.write_text(merged, encoding="utf-8")
+    else:
+        (root / "colecoes-retro.txt").write_text(
+            merge_colecoes("", collections), encoding="utf-8")
+    (root / "nomes-retro.txt").write_text("\n".join(nomes) + "\n", encoding="utf-8")
+    (root / "faixas-retro.txt").write_text("\n".join(faixas) + "\n", encoding="utf-8")
+    ddir = root / "descricoes"
+    ddir.mkdir(exist_ok=True)
+    for tid, text in descricoes.items():
+        (ddir / f"{tid:08X}.txt").write_text(text, encoding="utf-8")
+    # Descricao de verdade mora no content.db do Aurora (colunas
+    # Description/Developer/Publisher/ReleaseDate de ContentItems);
+    # o Series360 le esse banco so leitura (usar_aurora.txt=1).
+    # Emitimos SQL aditivo (UPDATE por TitleId, so onde vazio) e um
+    # script Lua p/ o Utility Script do Aurora -- nunca mexemos no
+    # banco direto. Aplicar com Aurora fechado e backup do content.db.
+    sql = ["-- Descricoes retro p/ Aurora content.db (backup antes!)",
+           "-- Conferir colunas: PRAGMA table_info(ContentItems);",
+           "BEGIN TRANSACTION;"]
+    lua = ["-- Metrone: descricoes retro via Aurora Utility Script",
+           "-- Rodar dentro do Aurora depois da varredura dos stubs.",
+           "local jogos = {"]
+    for game, tid in games_tids:
+        desc = descricoes[tid].strip().replace("'", "''")
+        sql.append(
+            "UPDATE ContentItems SET Description = '%s' "
+            "WHERE TitleId = %d AND (Description IS NULL OR Description = '');"
+            % (desc, tid))
+        lua.append("  { tid = 0x%08X, nome = %r, desc = %r },"
+                   % (tid, game["clean"], descricoes[tid].strip()))
+    sql.append("COMMIT;")
+    lua += ["}",
+            "for _, j in ipairs(jogos) do",
+            "  local achados = Content.FindContent(j.tid)",
+            "  if achados then",
+            "    for _, c in ipairs(achados) do",
+            "      Content.SetTitle(c.Id or c.id, j.nome)",
+            "      Content.SetDescription(c.Id or c.id, j.desc)",
+            "    end",
+            "  end",
+            "end"]
+    (root / "descricoes-aurora.sql").write_text("\n".join(sql) + "\n", encoding="utf-8")
+    (root / "descricoes-aurora.lua").write_text("\n".join(lua) + "\n", encoding="utf-8")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--roms", required=True, help="pasta roms/<sistema>/ no PC")
@@ -150,6 +332,17 @@ def main(argv=None):
                     help=r"pasta do Salvia no console (ex. Usb0:\Salvia)")
     ap.add_argument("--core-map", help='JSON {"sistema": "Core.xex"}')
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--series360", action="store_true",
+                    help="gera pacote Series360 (capas/fundos .bin + colecoes)")
+    ap.add_argument("--series360-dir",
+                    help="copia da pasta Series360 no PC p/ mesclar com backup")
+    ap.add_argument("--thumbs", help="raiz do cache libretro-thumbnails")
+    ap.add_argument("--console-retro", default=r"Usb0:\Retro",
+                    help=r"onde a arvore Retro/ mora no console")
+    ap.add_argument("--colecao-por-sistema", action="store_true",
+                    help="uma colecao por sistema (padrao: Retrogames)")
+    ap.add_argument("--force-art", action="store_true",
+                    help="sobrescreve capa/fundo .bin existente")
     args = ap.parse_args(argv)
 
     roms, out = Path(args.roms), Path(args.out)
@@ -159,8 +352,10 @@ def main(argv=None):
     table = json.loads(table_path.read_text()) if table_path.exists() else {}
 
     games = plan(roms, core_map)
+    games_tids = []
     for game in games:
         tid = assign_title_id(game["system"], game["clean"], table)
+        games_tids.append((game, tid))
         dest = out / game["display"] / game["clean"]
         print(f"{game['display']}/{game['clean']}  titleid={tid:08X}  "
               f"core={game['core']}  rom={game['rom_file'].name}")
@@ -179,6 +374,8 @@ def main(argv=None):
         capa = game["rom_file"].with_suffix(".png")
         if capa.exists() and not (dest / "capa.png").exists():
             (dest / "capa.png").write_bytes(capa.read_bytes())
+    if args.series360 or args.series360_dir:
+        emit_series360(games_tids, args)
     if not args.dry_run:
         out.mkdir(parents=True, exist_ok=True)
         table_path.write_text(json.dumps(table, indent=1, sort_keys=True),

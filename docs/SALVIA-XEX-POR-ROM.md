@@ -355,3 +355,103 @@ Salvia fechado (é o estado normal: quem edita é a dash).
 - Só prova no console: launch data abrindo direto, TitleID
   remendado aceito pelas dashes, nomes reais dos cores no pacote
   do dono (ajustar com `--core-map` se diferirem).
+
+## 11. Uso em qualquer dash: Series360 com foto e descrição (2026-12-19)
+
+Pedido do dono: por enquanto os stubs são para usar em qualquer
+dash, começando pela biblioteca do Series360, com foto e descrição.
+
+### Formatos fechados (medidos nos zips reais dele, só formato)
+
+- **Capa** `capas/<TitleID>.bin`: header 8 B `S3DV` + u16be w/h,
+  DXT1 com palavras **big-endian**, sem mipmaps. Típico 424×600
+  (127.208 B), variante 448×632 (141.576 B). Nome do arquivo é o
+  TitleID (confere com o campo de título do `jogos.txt`).
+- **Fundo** `fundos/<TitleID>.bin`: idem, magic `S3DB`, 1280×720
+  (460.808 B). Variantes ARGB cruas `S3CV`/`S3BG` existem; DXT1
+  basta e é o que o cache dele usa.
+- **Nome exibido**: pasta do jogo / `titulos.bin`; override em
+  `nomes.txt` (`<id>|<nome>`), cuja chave é um id interno por
+  cópia (hash não fechado; observada também a forma `T<TitleID>`).
+  Como a pasta já tem o nome limpo, override é opcional.
+- **Faixa lateral**: automática pelo tipo; override em
+  `faixas.txt` (`<id>|<variante>`, 3 = homebrew observado).
+- **Coleções**: `colecoes.txt`, `#<id> <nome>` + caminho completo
+  do `default.xex` por linha (0 Favoritos, 999 Ocultos, 1000+ do
+  usuário). É o caminho seguro para agrupar os retro.
+- **Descrição**: **não mora em arquivo do Series360**. A tela do
+  jogo lê descrição/desenvolvedora/distribuidora/data do banco do
+  Aurora (`Data/Databases/content.db`, tabela `ContentItems`,
+  colunas `Description/Developer/Publisher/ReleaseDate`), só
+  leitura, com `usar_aurora.txt=1` e `importado_aurora.txt`
+  registrando a importação. Arte do Aurora fica em
+  `Data/GameData/<TitleID>_<dbid>/GC|BK|GL|SS<TitleID>.asset`
+  (RXEA), que o Series360 também lê — mas capa/fundo próprios em
+  `capas/`/`fundos/` têm prioridade prática e são o nosso caminho.
+  `Plugins/UserData/<TitleID>/` é do guia Nova (screenshots/
+  live.json), não descrição. XboxUnity é a fonte online que o
+  Aurora usa para preencher o banco; TitleID nosso não existe lá,
+  então a descrição precisa ser injetada localmente.
+
+### Injetar descrição sem corromper o Aurora
+
+Duas rotas aditivas geradas pelo gerador, nenhuma escreve no banco
+por conta própria:
+
+1. **Lua (preferida)**: `descricoes-aurora.lua` para o Utility
+   Script do Aurora — `Content.FindContent(titleId)` +
+   `Content.SetTitle/SetDescription` (API oficial de script).
+   Roda dentro do Aurora, depois da varredura dos stubs.
+2. **SQL**: `descricoes-aurora.sql` — `UPDATE ContentItems SET
+   Description=... WHERE TitleId=... AND (vazio)`, transacional,
+   para aplicar com Aurora fechado, **backup do content.db antes**
+   e `PRAGMA table_info(ContentItems)` conferido.
+
+Com a descrição no Aurora e `usar_aurora` ligado, Series360 e
+Aurora mostram a mesma. Sinopse de origem: `<rom>.txt` ao lado da
+ROM se houver; senão texto gerado editável em
+`series360/descricoes/<TitleID>.txt`.
+
+### Gerador: modo Series360
+
+`tools/gerar_rom_xex.py --series360 [--thumbs <libretro-thumbnails>]
+[--colecao-por-sistema] [--console-retro Usb0:\Retro]` emite, além
+da árvore `Retro/`:
+
+- `series360/capas/<TitleID>.bin` e `fundos/<TitleID>.bin`
+  convertidos (`tools/s3art.py`, DXT1 big-endian) da arte local ao
+  lado da ROM ou do cache libretro-thumbnails
+  (`Named_Boxarts` p/ capa; `Named_Snaps/Titles/Boxarts` p/ fundo);
+  sem arte, capa/fundo procedural nosso (gradiente + inicial).
+- `series360/colecoes-retro.txt` (trecho p/ colar), ou com
+  `--series360-dir <cópia da pasta dele>`: mescla `colecoes.txt`
+  de verdade com backup `colecoes.txt.bak`, grava arte em
+  `capas/`/`fundos/` sem sobrescrever (salvo `--force-art`) e
+  nunca duplica membro. Coleção única `Retrogames` ou uma por
+  sistema; id livre ≥1001 fora de Favoritos/Ocultos.
+- `nomes-retro.txt`/`faixas-retro.txt` como trechos experimentais
+  na forma `T<TitleID>|...` (não mesclados automaticamente: a
+  chave interna não está fechada).
+- `descricoes/`, `descricoes-aurora.sql`, `descricoes-aurora.lua`.
+
+Testes: ida-e-volta DXT1 e tamanhos exatos (127.208/460.808),
+mescla de coleções preservando o existente sem duplicar, backup
+gerado, SQL emitido — `tests/test_gerar_rom_xex.py` (8 testes).
+Encoder DXT1 em Python puro: ~5 s por fundo; biblioteca grande
+pede paciência ou otimização futura.
+
+### Instalação no Series360 (roteiro do pacote de teste)
+
+1. Ajustar `rom.txt` (core/ROM reais), copiar `Retro/` p/ console
+   e adicionar às pastas de jogos do Series360.
+2. Copiar `series360/capas/*.bin` → `capas/` e `fundos/*.bin` →
+   `fundos/` da pasta do Series360.
+3. Colar o trecho de coleções (backup antes) ou mesclar com
+   `--series360-dir`.
+4. Descrição pela rota Lua ou SQL acima, após varredura do Aurora.
+5. Abrir pela coleção: cai direto na ROM; SELECT+Y opções,
+   SELECT+START volta à seleção do Salvia, sair cai na dash padrão.
+
+Só prova no console: capa/fundo .bin aceitos no cache dele,
+coleção aparecendo, descrição via Aurora visível no Series360 e
+a forma `T<TitleID>` de nomes/faixas.
