@@ -5,6 +5,7 @@
 #include "platform/platform.h"
 #include "render/quad_batcher.h"
 #include "ui/screens.h"
+#include "ui/library.h"
 #include "ui/wallpaper.h"
 #include "paths/state.h"
 #include "system/system_ui.h"
@@ -23,6 +24,12 @@ class App {
   void drawTile(QuadBatcher& batch,const Rect& r,const Game& game,
                 bool focused,float focusAnim);
   void drawLibrary(QuadBatcher& batch);
+  void drawSettings(QuadBatcher& batch);
+  void drawGameOptions(QuadBatcher& batch);
+  void rebuildLibrary();
+  const LibraryItem* focusedLibraryItem() const;
+  void toggleLibraryFlag(bool favorite);
+  bool libraryFrame(const PadState& pad);  // true = consumiu
   void drawRetroTab(QuadBatcher& batch);
   void restoreReturnMarker();  // retorno.txt: reabre onde saiu
   void drawDebug(QuadBatcher& batch);
@@ -53,6 +60,11 @@ class App {
   std::map<std::string,int> bannerTextureIds_;
   std::map<std::string,std::pair<int,std::pair<int,int>>>
       pngTextureIds_;
+  LibraryState lib_;
+  std::vector<LibraryItem> libItems_;
+  std::vector<LibraryCategory> libCats_;
+  bool gameModalOpen_=false; int gameModalField_=0;
+  StorageInfo storage_;
   RetroOptionsCache retroCache_;   // retro.cache (Modal Y)
   std::vector<RetroTabSystem> retroTab_;  // biblioteca.txt (aba)
   std::string retroStatus_;        // aviso da aba (X gerou/falhou)

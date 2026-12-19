@@ -27,7 +27,7 @@ set(PORTABLE_SOURCES
   src/ui/cover.cpp
   src/ui/grid.cpp
   src/ui/wallpaper.cpp
-  src/ui/screens.cpp
+  src/ui/screens.cpp src/ui/library.cpp
   src/system/system_ui.cpp
   src/system/settings_menu.cpp
   src/retro/systems.cpp
@@ -35,7 +35,7 @@ set(PORTABLE_SOURCES
   src/retro/autoboot.cpp src/retro/retro_tab.cpp
   src/retro/png_min.cpp src/retro/cover_gen.cpp
   src/paths/state.cpp
-  src/app/app.cpp)
+  src/app/app.cpp src/app/library_screen.cpp)
 add_library(metrone_core STATIC ${PORTABLE_SOURCES})
 target_include_directories(metrone_core PUBLIC src)
 target_compile_options(metrone_core PRIVATE -Wall -Wextra)
@@ -66,6 +66,9 @@ else()
   add_executable(metrone_update_tests tests/test_update.cpp)
   target_link_libraries(metrone_update_tests PRIVATE metrone_core)
   add_test(NAME metrone_update_tests COMMAND metrone_update_tests)
+  add_executable(metrone_library_tests tests/test_library.cpp)
+  target_link_libraries(metrone_library_tests PRIVATE metrone_core)
+  add_test(NAME metrone_library_tests COMMAND metrone_library_tests)
   add_executable(metrone_paths_tests tests/test_paths.cpp)
   target_link_libraries(metrone_paths_tests PRIVATE metrone_core)
   add_test(NAME metrone_paths_tests COMMAND metrone_paths_tests)

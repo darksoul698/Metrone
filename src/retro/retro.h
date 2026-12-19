@@ -70,6 +70,7 @@ struct FakeRetroLauncher : IRetroLauncher {
 // de sair p/ o RetroArch, restaurar tela/fileira/foco ao voltar.
 struct ReturnMarker {
   std::string screen="home", systemId;
+  std::string category;  // biblioteca: categoria restaurada
   int row=0, focus=0;
   std::string game;   // jogo focado (aba Retro: restaura pelo nome)
   int scroll=0;       // rolagem vertical em px

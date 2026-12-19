@@ -1,0 +1,323 @@
+#include "app/app.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include "theme/theme.h"
+#include "render/text.h"
+#include "system/settings_menu.h"
+#include "retro/cover_gen.h"
+// Tela Biblioteca numa tela so (foto Series360, 2026-12-19):
+// categorias a esquerda, grade de capas, topo com icones/busca/
+// ordenar, rodape de dicas, opcoes do jogo em modal (X) e opcoes
+// gerais na engrenagem. Retro e categoria, sem RB/LB.
+namespace metrone {
+namespace th=theme;
+void App::rebuildLibrary(){
+  std::string catId=lib_.category>=0&&
+      lib_.category<(int)libCats_.size()
+      ?libCats_[lib_.category].id:"todos";
+  libItems_=buildLibraryItems(catalog_,retroTab_);
+  libCats_=libraryCategories(libItems_,retroTab_);
+  for(int i=0;i<(int)libCats_.size();i++)
+    if(libCats_[i].id==catId) lib_.category=i;
+}
+const LibraryItem* App::focusedLibraryItem() const {
+  if(libCats_.empty()) return nullptr;
+  int cat=std::max(0,std::min(lib_.category,(int)libCats_.size()-1));
+  std::vector<int> vis=libraryVisible(libItems_,libCats_[cat].id,
+                                      lib_.query,lib_.sort);
+  if(lib_.focus<0||lib_.focus>=(int)vis.size()) return nullptr;
+  return &libItems_[vis[lib_.focus]];
+}
+void App::toggleLibraryFlag(bool favorite){
+  const LibraryItem* it=focusedLibraryItem();
+  if(!it) return;
+  std::string path=it->game.path;
+  int collId=favorite?0:999;
+  Collection* coll=nullptr;
+  for(Collection& c:state_.collections)
+    if(c.id==collId) coll=&c;
+  if(!coll){
+    state_.collections.push_back({collId,
+        favorite?"Favoritos":"Ocultos",{}});
+    coll=&state_.collections.back();
+  }
+  auto& members=coll->members;
+  auto found=std::find(members.begin(),members.end(),path);
+  if(found!=members.end()) members.erase(found);
+  else members.push_back(path);
+  store_.saveCollections(state_);  // colecoes.txt nasce no uso
+  // Reflete no catalogo/aba e remonta a biblioteca.
+  for(Game& g:catalog_) if(g.path==path)
+    (favorite?g.favorite:g.hidden)=!((favorite?g.favorite:g.hidden));
+  for(RetroTabSystem& s:retroTab_)
+    for(Game& g:s.games) if(g.path==path)
+      (favorite?g.favorite:g.hidden)=!((favorite?g.favorite:g.hidden));
+  rebuildLibrary();
+}
+// Controle da biblioteca: bordas + repeat nas direcoes (mesmo
+// ritmo da estante). Retorna true se consumiu o frame.
+bool App::libraryFrame(const PadState& pad){
+  if(nav_.screen!=Screen::Library) return false;
+  static int hold=0; static PadState prev;
+  bool dir=pad.up||pad.down||pad.left||pad.right;
+  bool same=pad.up==prev.up&&pad.down==prev.down&&
+            pad.left==prev.left&&pad.right==prev.right;
+  hold=(dir&&same)?hold+1:0;
+  bool repeat=dir&&hold>=24&&(hold-24)%6==0;
+  PadState e;
+  e.up=(pad.up&&!prev.up)||(repeat&&pad.up);
+  e.down=(pad.down&&!prev.down)||(repeat&&pad.down);
+  e.left=(pad.left&&!prev.left)||(repeat&&pad.left);
+  e.right=(pad.right&&!prev.right)||(repeat&&pad.right);
+  e.a=pad.a&&!prev.a; e.b=pad.b&&!prev.b;
+  e.x=pad.x&&!prev.x; e.y=pad.y&&!prev.y;
+  e.lt=pad.lt&&!prev.lt; e.rt=pad.rt&&!prev.rt;
+  e.start=pad.start&&!prev.start; e.back=pad.back&&!prev.back;
+  prev=pad; nav_.prevPad=pad;
+  if(gameModalOpen_){
+    const LibraryItem* it=focusedLibraryItem();
+    if(!it){ gameModalOpen_=false; return true; }
+    auto opts=libraryGameOptions(it->game);
+    int count=(int)opts.size();
+    if(e.down) gameModalField_=(gameModalField_+1)%count;
+    if(e.up) gameModalField_=(gameModalField_+count-1)%count;
+    if(e.b||e.x) gameModalOpen_=false;
+    else if(e.a){
+      std::string id=opts[gameModalField_].id;
+      gameModalOpen_=false;
+      if(id=="jogar"){
+        if(it->game.platform==Platform::Retro) launchRetro(it->game);
+        else platform_.launchTitle(it->game.path);
+      } else if(id=="detalhes"||id=="retro"){
+        if(it->game.platform==Platform::Retro){
+          retroModalOpen_=true; retroModalField_=0;
+          retroModalRom_=it->game.path;
+        }
+      } else if(id=="gerar"&&it->retroSystem>=0){
+        RetroGenerateResult gen=generateRetroShortcut(
+            files_,config_,it->game,retroTab_[it->retroSystem]);
+        retroStatus_=gen.message;
+        std::printf("metrone: %s\n",gen.message.c_str());
+      } else if(id=="favorito") toggleLibraryFlag(true);
+      else if(id=="ocultar") toggleLibraryFlag(false);
+    }
+    return true;
+  }
+  if(libCats_.empty()) rebuildLibrary();
+  int cat=std::max(0,std::min(lib_.category,(int)libCats_.size()-1));
+  std::vector<int> vis=libraryVisible(libItems_,libCats_[cat].id,
+                                      lib_.query,lib_.sort);
+  int cols=libraryColumns(lib_.showCategories);
+  LibraryAction act=libraryNavigate(lib_,e,(int)libCats_.size(),
+                                    (int)vis.size(),cols);
+  float target=libraryScrollTarget(lib_.focus,cols,th::kLibTileStepY);
+  lib_.scroll+=(target-lib_.scroll)*th::kScrollLerp;
+  if(std::fabs(target-lib_.scroll)<0.5f) lib_.scroll=target;
+  switch(act){
+    case LibraryAction::Exit: nav_.screen=Screen::Home; break;
+    case LibraryAction::Home: nav_.screen=Screen::Home; break;
+    case LibraryAction::Settings: nav_.screen=Screen::Settings; break;
+    case LibraryAction::Search: {
+      std::string out;
+      SystemUiResult r=systemUi_.showKeyboard(
+          "Buscar na biblioteca",lib_.query,out);
+      if(r==SystemUiResult::Ok){ lib_.query=out; lib_.focus=0; }
+      else retroStatus_="Busca: teclado do sistema indisponivel";
+      break; }
+    case LibraryAction::GameOptions:
+      gameModalOpen_=true; gameModalField_=0; break;
+    case LibraryAction::Launch: {
+      const LibraryItem* it=focusedLibraryItem();
+      if(it){
+        if(it->game.platform==Platform::Retro)
+          launchRetro(it->game);
+        else platform_.launchTitle(it->game.path);
+      }
+      break; }
+    default: break;
+  }
+  return true;
+}
+static void hint(QuadBatcher& batch,const Assets& assets,int fontTex,
+                 float x,const std::string& text,
+                 std::uint32_t color){
+  drawTextQuads(batch,assets.font(),15,text,x,696,color,fontTex);
+}
+void App::drawLibrary(QuadBatcher& batch){
+  if(libCats_.empty()) rebuildLibrary();
+  // Painel esquerdo + titulo, como na foto.
+  float gridX=lib_.showCategories?th::kLibGridX:th::kMarginX;
+  if(lib_.showCategories){
+    batch.solid({0,0,300,th::kCanvasH},th::kLibPanel);
+    drawTextQuads(batch,assets_.font(),28,"Biblioteca",
+                  th::kLibCatX,92,0xFFFFFFFFu,fontTextureId_);
+    float y=150;
+    int first=std::max(0,std::min(lib_.category-5,
+        std::max(0,(int)libCats_.size()-11)));
+    for(int i=first;i<(int)libCats_.size();i++){
+      bool sel=i==lib_.category;
+      bool zoneFocus=sel&&lib_.zone==LibraryZone::Categories;
+      if(sel) batch.solid({th::kLibCatX-14,y-26,244,34},
+          zoneFocus?0xFFF2F7EEu:0xFF22303Eu,6);
+      if(zoneFocus)  // borda verde da foto
+        batch.solid({th::kLibCatX-14,y-26,244,3},th::kLibFocus);
+      std::string label=truncateText(assets_.font(),17,
+          libCats_[i].label,170);
+      drawTextQuads(batch,assets_.font(),17,label,th::kLibCatX,y,
+          zoneFocus?0xFF14202Cu:0xFFD7E2EEu,fontTextureId_);
+      if(libCats_[i].count>0){
+        std::string n=std::to_string(libCats_[i].count);
+        float w=measureText(assets_.font(),15,n);
+        drawTextQuads(batch,assets_.font(),15,n,
+            th::kLibCatX+216-w,y,zoneFocus?0xFF14202Cu:0xFF8FA3B8u,
+            fontTextureId_);
+      }
+      y+=th::kLibCatRowH;
+      if(y>560) break;  // resto rola com LT/RT (M3: rolagem lista)
+    }
+    // Armazenamento (foto): anel % + livre/total, se a API der.
+    static bool storageTried=false;
+    if(!storage_.valid&&!storageTried){
+      storageTried=true;
+      std::uint64_t freeB=0,totalB=0;
+      if(platform_.storageInfo("game:\\",freeB,totalB)){
+        storage_.device="Disco"; storage_.freeBytes=freeB;
+        storage_.totalBytes=totalB; storage_.valid=true;
+      }
+    }
+    if(storage_.valid){
+      int pct=storageUsedPercent(storage_);
+      batch.solid({th::kLibCatX-8,596,64,64},
+          pct>=90?0xFFE5343Cu:th::kLibFocus,32);
+      batch.solid({th::kLibCatX-2,602,52,52},th::kLibPanel,26);
+      std::string p=std::to_string(pct)+"%";
+      float w=measureText(assets_.font(),17,p);
+      drawTextQuads(batch,assets_.font(),17,p,
+          th::kLibCatX+24-w*0.5f,634,0xFFFFFFFFu,fontTextureId_);
+      drawTextQuads(batch,assets_.font(),15,storage_.device,
+          th::kLibCatX+72,616,0xFFFFFFFFu,fontTextureId_);
+      drawTextQuads(batch,assets_.font(),15,
+          truncateText(assets_.font(),15,storageFreeLine(storage_),
+                       180),
+          th::kLibCatX+72,640,0xFF8FA3B8u,fontTextureId_);
+    }
+  }
+  // Topo: icones home/biblioteca/config + busca + ordenar.
+  const char* icons[3]={"Inicio","Biblioteca","Config"};
+  for(int i=0;i<3;i++){
+    float x=gridX+120+i*64;
+    bool sel=lib_.zone==LibraryZone::Top&&lib_.topIndex==i;
+    if(sel) batch.solid({x-8,52,56,36},0xFF22303Eu,6);
+    drawTextQuads(batch,assets_.font(),15,icons[i],x,76,
+        i==1?0xFFFFFFFFu:0xFF8FA3B8u,fontTextureId_);
+    if(i==1) batch.solid({x,84,44,3},th::kLibFocus);
+  }
+  float searchX=th::kCanvasW-360;
+  bool searchSel=lib_.zone==LibraryZone::Top&&lib_.topIndex==3;
+  batch.solid({searchX,48,300,40},
+      searchSel?0xFF2A3A4Au:0xFF1B2634u,20);
+  drawTextQuads(batch,assets_.font(),15,
+      lib_.query.empty()?"Buscar na biblioteca":lib_.query,
+      searchX+22,74,0xFFB9C6D4u,fontTextureId_);
+  bool sortSel=lib_.zone==LibraryZone::Top&&lib_.topIndex==4;
+  batch.solid({searchX+70,96,230,34},
+      sortSel?0xFF2A3A4Au:0xFF1B2634u,4);
+  drawTextQuads(batch,assets_.font(),15,
+      std::string("Ordenar: ")+librarySortLabel(lib_.sort),
+      searchX+86,119,0xFFD7E2EEu,fontTextureId_);
+  // Grade de capas (6 colunas com categorias, como na foto).
+  int cat=std::max(0,std::min(lib_.category,(int)libCats_.size()-1));
+  std::vector<int> vis=libraryVisible(libItems_,libCats_[cat].id,
+                                      lib_.query,lib_.sort);
+  int cols=libraryColumns(lib_.showCategories);
+  if(vis.empty())
+    drawTextQuads(batch,assets_.font(),20,
+        lib_.query.empty()?"Nada nesta categoria ainda."
+                          :"Nada encontrado para a busca.",
+        gridX,300,0xFF8FA3B8u,fontTextureId_);
+  for(int pass=0;pass<2;pass++)
+    for(int i=0;i<(int)vis.size();i++){
+      bool focused=i==lib_.focus&&lib_.zone==LibraryZone::Grid;
+      if(focused!=(pass==1)) continue;
+      int col=i%cols,row=i/cols;
+      Rect r{gridX+col*th::kLibTileStepX,
+             th::kLibGridY+row*th::kLibTileStepY-lib_.scroll,
+             th::kLibTileW,th::kLibTileH};
+      if(r.bottom()<th::kLibGridY-10||r.y>640) continue;
+      drawTile(batch,r,libItems_[vis[i]].game,focused,1.0f);
+      if(focused)  // borda verde da foto por cima do foco branco
+        batch.solid({r.x-3,r.y-3,r.w+6,3},th::kLibFocus);
+    }
+  // Nome + categoria do focado embaixo da grade.
+  if(const LibraryItem* it=focusedLibraryItem()){
+    drawTextQuads(batch,assets_.font(),20,
+        truncateText(assets_.font(),20,it->game.name,520),
+        gridX,668,0xFFFFFFFFu,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),15,it->categoryLabel,
+        gridX+540,668,0xFF8FA3B8u,fontTextureId_);
+  }
+  if(!retroStatus_.empty())
+    drawTextQuads(batch,assets_.font(),15,
+        truncateText(assets_.font(),15,retroStatus_,700),
+        gridX,646,0xFFFFFF00u,fontTextureId_);
+  // Rodape de dicas (foto).
+  hint(batch,assets_,fontTextureId_,th::kLibCatX,
+       lib_.zone==LibraryZone::Categories?"A Voltar pras capas"
+                                          :"A Abrir",0xFF7ED957u);
+  hint(batch,assets_,fontTextureId_,250,"B Sair",0xFFE57373u);
+  hint(batch,assets_,fontTextureId_,330,
+       "Y Mostrar/esconder categorias",0xFFFFD54Fu);
+  hint(batch,assets_,fontTextureId_,640,"X Opcoes do jogo",
+       0xFF64B5F6u);
+  hint(batch,assets_,fontTextureId_,840,"LT/RT Categoria",
+       0xFFB9C6D4u);
+  if(gameModalOpen_) drawGameOptions(batch);
+}
+void App::drawGameOptions(QuadBatcher& batch){
+  const LibraryItem* it=focusedLibraryItem();
+  if(!it) return;
+  auto opts=libraryGameOptions(it->game);
+  float x=390,y=190,w=500,h=96+42*(float)opts.size();
+  batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xA6000000u);
+  batch.solid({x,y,w,h},0xF2141C26u,8);
+  drawTextQuads(batch,assets_.font(),22,
+      truncateText(assets_.font(),22,it->game.name,w-56),
+      x+28,y+40,0xFFFFFFFFu,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),15,it->categoryLabel,
+      x+28,y+64,0xFF8FA3B8u,fontTextureId_);
+  { int cw=0,ch=0;  // cartucho/midia do Salvia, se houver
+    int tex=pngTexture(it->game.cartPath,cw,ch);
+    if(tex>=0&&cw>0&&ch>0){
+      float tw=120.0f,th2=tw*ch/cw;
+      if(th2>150){ th2=150; tw=th2*cw/ch; }
+      batch.image({x+w-tw-24,y+76,tw,th2},tex,{0,0,1,1});
+    } }
+  for(size_t i=0;i<opts.size();i++){
+    float fy=y+104+42*(float)i;
+    if((int)i==gameModalField_)
+      batch.solid({x+16,fy-28,w-32,38},0xFF1F6F43u,4);
+    drawTextQuads(batch,assets_.font(),17,opts[i].label,x+28,fy,
+                  0xFFFFFFFFu,fontTextureId_);
+  }
+}
+void App::drawSettings(QuadBatcher& batch){
+  drawTextQuads(batch,assets_.font(),34,"Configuracoes",
+                th::kMarginX,100,0xFFFFFFFFu,fontTextureId_);
+  drawTextQuads(batch,assets_.font(),15,
+      "Opcoes gerais da dash. B volta.",th::kMarginX,130,
+      0xFF8FA3B8u,fontTextureId_);
+  const auto& items=settingsItems();
+  for(int i=0;i<(int)items.size();i++){
+    float y=200+52.0f*i;
+    if(i==nav_.settingsIndex)
+      batch.solid({th::kMarginX-14,y-34,560,46},0xFF1F6F43u,6);
+    drawTextQuads(batch,assets_.font(),20,items[i].label,
+                  th::kMarginX,y,0xFFFFFFFFu,fontTextureId_);
+  }
+  drawTextQuads(batch,assets_.font(),15,
+      "Aparencia/grade/fontes: config.ini (FTP). Rede e console: "
+      "telas originais via XAM.",
+      th::kMarginX,560,0xFF8FA3B8u,fontTextureId_);
+}
+} // namespace metrone

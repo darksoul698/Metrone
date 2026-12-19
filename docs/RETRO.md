@@ -512,3 +512,35 @@ Checklist de paridade (conferir no console, foto ao lado):
 2. RB → aba Retro → A no jogo → sair do jogo: cai direto no
    Metrone, na mesma aba e no mesmo foco, sem passar por outra
    dash. É o ciclo "nunca saiu da dash" fechado.
+
+## Biblioteca numa tela so (2026-12-19)
+
+Decisao do dono a partir da foto da Biblioteca do Series360:
+tudo numa tela, sem navegacao por RB/LB. A antiga aba Retro
+(RB) vira categorias dentro da Biblioteca: Emuladores (todos os
+retro) + uma categoria por sistema (Megadrive / Genesis, Super
+Nintendo...), ao lado das categorias da foto (Todos, Favoritos,
+Xbox 360, Arcade, Xbox Original, SEGA, Aplicativos, Homebrew,
+Kinect, Ocultos), com contagem por categoria e foco verde.
+
+- Grade de 6 colunas de capas retrato (8 sem categorias), nome
+  e categoria do jogo focado embaixo, rolagem vertical animada.
+- Topo: Inicio/Biblioteca/Config, Buscar na biblioteca (teclado
+  XAM `XamShowKeyboardUI`; backend stub avisa e nao finge) e
+  Ordenar (A-Z, Recentes, Mais jogados, Tamanho, Plataforma).
+- LT/RT troca categoria, Y mostra/esconde categorias, esquerda
+  da primeira coluna entra nas categorias (A volta pras capas),
+  cima da primeira fileira sobe para o topo, B volta para a home.
+- X abre opcoes do jogo em modal: jogar, detalhes, gerar
+  executavel + capa (retro), favorito, ocultar e opcoes retro
+  (shader/patch/controle, o Modal existente). Favorito/oculto
+  gravam em colecoes.txt (0=Favoritos, 999=Ocultos).
+- Opcoes gerais na engrenagem/Start: tela Configuracoes
+  (aparencia, grade, fontes, rede, console original via XAM).
+- Armazenamento no pe das categorias (anel % + livre/total)
+  via statvfs do xsdk sobre `game:\`; se nao responder, some.
+- Retorno de jogo restaura categoria + foco na Biblioteca
+  (`categoria=` no retorno.txt; marcador antigo `tela=retro`
+  tambem cai aqui). So o console prova: desenho/foco verde,
+  LT/RT nos gatilhos reais, teclado XAM, statvfs e o ciclo de
+  retorno com Series360 como dash padrao.

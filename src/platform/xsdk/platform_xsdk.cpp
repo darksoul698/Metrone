@@ -7,6 +7,7 @@
 #ifdef METRONE_XSDK
 #include "platform/platform.h"
 #include <cstdio>
+#include <sys/statvfs.h>
 #include <cstring>
 #include <ctime>
 #include <memory>
@@ -161,6 +162,8 @@ class XsdkPlatform : public IPlatform {
     p.x=b&INPUT_GAMEPAD_X; p.y=b&INPUT_GAMEPAD_Y;
     p.back=b&INPUT_GAMEPAD_BACK; p.start=b&INPUT_GAMEPAD_START;
     p.lb=b&INPUT_GAMEPAD_LEFT_SHOULDER;
+    p.lt=in.gamepad.left_trigger>30;   // LT/RT: categoria (foto)
+    p.rt=in.gamepad.right_trigger>30;
     p.rb=b&INPUT_GAMEPAD_RIGHT_SHOULDER;
     p.stickX=in.gamepad.thumb_lx/32768.0f;
     p.stickY=in.gamepad.thumb_ly/32768.0f;
@@ -172,6 +175,14 @@ class XsdkPlatform : public IPlatform {
   std::uint64_t nowMs() override {
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC,&ts);
     return (std::uint64_t)ts.tv_sec*1000+ts.tv_nsec/1000000;
+  }
+  bool storageInfo(const std::string& path,std::uint64_t& freeB,
+                   std::uint64_t& totalB) override {
+    struct statvfs v{};
+    if(statvfs(path.c_str(),&v)!=0) return false;
+    freeB=(std::uint64_t)v.f_bavail*v.f_frsize;
+    totalB=(std::uint64_t)v.f_blocks*v.f_frsize;
+    return totalB>0;
   }
   bool launchTitle(const std::string& path) override {
     if(path.empty()) return false;

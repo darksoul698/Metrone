@@ -9,7 +9,7 @@ namespace metrone {
 struct PadState {
   bool up=false,down=false,left=false,right=false;
   bool a=false,b=false,x=false,y=false,back=false,start=false;
-  bool lb=false,rb=false;
+  bool lb=false,rb=false,lt=false,rt=false;
   float stickX=0,stickY=0;
 };
 struct IPlatform {
@@ -24,6 +24,8 @@ struct IPlatform {
   virtual void endFrame()=0;             // resolve + xsdk_present_end
   virtual PadState readPad()=0;          // XamInputGetState via xsdk
   virtual std::uint64_t nowMs()=0;
+  virtual bool storageInfo(const std::string&,std::uint64_t&,
+                           std::uint64_t&){ return false; }
   virtual bool launchTitle(const std::string& path)=0; // xsdk_launch
   virtual int loadTexture(const std::string& path)=0;  // -1 = falhou
   // Sobe pixels ARGB (u32/pixel) ou atlas A8 (1 byte/pixel) p/ GPU.

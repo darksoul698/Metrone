@@ -29,6 +29,7 @@ static PadState effectivePad(NavState& n,const PadState& raw){
   p.back=raw.back&&!n.prevPad.back;
   p.start=raw.start&&!n.prevPad.start;
   p.lb=raw.lb&&!n.prevPad.lb; p.rb=raw.rb&&!n.prevPad.rb;
+  p.lt=raw.lt&&!n.prevPad.lt; p.rt=raw.rt&&!n.prevPad.rt;
   p.stickX=raw.stickX; p.stickY=raw.stickY;
   n.prevPad=raw;
   return p;
@@ -53,7 +54,7 @@ NavResult navigate(NavState& n,const PadState& rawPad,
         if(p.left&&n.col>0) n.col--;
         if(p.left||p.right) n.desiredCol=n.col;
       }
-      if(p.rb) n.screen=Screen::RetroTab;  // aba Retro integrada
+      if(p.rb) n.screen=Screen::Library;  // retro = categoria (sem RB/LB)
       if(p.y) n.screen=Screen::Library;
       if(p.start) n.screen=Screen::Settings;
       if(p.a){ r.launch=true; r.launchIndex=n.col; }
@@ -73,11 +74,8 @@ NavResult navigate(NavState& n,const PadState& rawPad,
         if(p.x&&size>0) r.retroGenerate=true;
       }
       break; }
-    case Screen::Library: {
-      int dx=(p.right?1:0)-(p.left?1:0), dy=(p.down?1:0)-(p.up?1:0);
-      n.libraryIndex=gridMove(n.libraryIndex,dx,dy,8,libCount);
-      if(p.a){ r.launch=true; r.launchIndex=n.libraryIndex; }
-      break; }
+    case Screen::Library:
+      break;  // biblioteca numa tela so: app dirige (ui/library)
     case Screen::Settings: {
       int count=(int)settingsItems().size();
       if(p.down&&n.settingsIndex+1<count) n.settingsIndex++;

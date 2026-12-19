@@ -10,9 +10,9 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_main.cpp \
   src/assets/image.cpp src/assets/assets.cpp src/render/quad_batcher.cpp src/render/texture_slots.cpp \
   src/render/text.cpp \
   src/ui/shelf.cpp src/ui/cover.cpp src/ui/grid.cpp src/ui/wallpaper.cpp \
-  src/ui/screens.cpp src/system/system_ui.cpp \
+  src/ui/screens.cpp src/ui/library.cpp src/system/system_ui.cpp \
   src/system/settings_menu.cpp src/retro/systems.cpp \
-  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/paths/state.cpp src/app/app.cpp \
+  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/paths/state.cpp src/app/app.cpp src/app/library_screen.cpp \
   -o /tmp/metrone_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_update.cpp \
   src/config/config.cpp src/config/layout.cpp \
@@ -26,18 +26,25 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_assets.cpp \
   -o /tmp/metrone_assets_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_system.cpp \
   src/system/system_ui.cpp src/system/settings_menu.cpp \
-  src/ui/screens.cpp src/ui/grid.cpp \
+  src/ui/screens.cpp src/ui/library.cpp src/ui/grid.cpp \
   -o /tmp/metrone_system_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_retro.cpp \
   src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
   src/retro/systems.cpp src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp \
-  src/paths/state.cpp src/ui/screens.cpp src/ui/grid.cpp \
+  src/paths/state.cpp src/ui/screens.cpp src/ui/library.cpp src/ui/grid.cpp \
   src/system/settings_menu.cpp \
   -o /tmp/metrone_retro_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_paths.cpp \
   src/config/config.cpp src/config/layout.cpp \
   src/data/catalog.cpp src/paths/state.cpp \
   -o /tmp/metrone_paths_tests
+g++ -std=c++17 -Wall -Wextra -Isrc tests/test_library.cpp \
+  src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
+  src/ui/library.cpp src/retro/systems.cpp src/retro/retro.cpp \
+  src/retro/autoboot.cpp src/retro/retro_tab.cpp \
+  src/retro/png_min.cpp src/retro/cover_gen.cpp src/paths/state.cpp \
+  -o /tmp/metrone_library_tests
+/tmp/metrone_library_tests
 /tmp/metrone_paths_tests
 /tmp/metrone_tests
 /tmp/metrone_update_tests

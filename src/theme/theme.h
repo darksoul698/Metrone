@@ -47,5 +47,18 @@ inline constexpr Accent kAccents[6] = {
   {0xFF43943Fu,0xFF154628u},{0xFFFF4C73u,0xFF6E1027u},
   {0xFF2F8CF0u,0xFF0F3566u},{0xFFF08A1Cu,0xFF6B3A08u},
   {0xFF9A6CF6u,0xFF3B2470u},{0xFFE5343Cu,0xFF5E1014u}};
+// Tela Biblioteca (foto Series360): coluna de categorias + grade
+// de 6 colunas de capas retrato, foco verde da foto.
+inline constexpr float kLibCatX = 56.0f;
+inline constexpr float kLibCatW = 236.0f;
+inline constexpr float kLibCatRowH = 37.0f;
+inline constexpr float kLibGridX = 330.0f;
+inline constexpr float kLibGridY = 196.0f;
+inline constexpr float kLibTileW = 126.125f;
+inline constexpr float kLibTileStepX = 145.125f;
+inline constexpr float kLibTileH = 178.0f;   // retrato x1,41
+inline constexpr float kLibTileStepY = 196.0f;
+inline constexpr std::uint32_t kLibFocus = 0xFF52C234u;  // verde foto
+inline constexpr std::uint32_t kLibPanel = 0xFF161E28u;
 inline constexpr std::uint32_t kEmptyPanel = 0x961E1E1Eu;
 } // namespace metrone::theme

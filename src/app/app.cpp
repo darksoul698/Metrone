@@ -64,6 +64,7 @@ bool App::init(){
     }
     std::printf("metrone: aba retro %u sistema(s)\n",
                 (unsigned)retroTab_.size()); }
+  rebuildLibrary();
   restoreReturnMarker();
   assets_.loadFont(config_);   // fallback embutido se faltar
   const Font& font=assets_.font();
@@ -98,9 +99,8 @@ const Game* App::focusedGame() const {
     return nullptr;
   }
   if(nav_.screen==Screen::Library){
-    if(nav_.libraryIndex>=0&&nav_.libraryIndex<(int)catalog_.size())
-      return &catalog_[nav_.libraryIndex];
-    return nullptr;
+    const LibraryItem* it=focusedLibraryItem();
+    return it?&it->game:nullptr;
   }
   int visibleRow=0;
   for(const RowConfig& cfg:config_.home.rows){
@@ -133,9 +133,16 @@ void App::saveRetroCache(){
 bool App::launchRetro(const Game& g){
   ReturnMarker marker;
   marker.systemId=g.systemId; marker.game=g.name;
-  if(nav_.screen==Screen::RetroTab){
+  if(nav_.screen==Screen::Library){
+    marker.screen="biblioteca"; marker.focus=lib_.focus;
+    marker.scroll=(int)lib_.scroll;
+    marker.category=lib_.category>=0&&
+        lib_.category<(int)libCats_.size()
+        ?libCats_[lib_.category].id:"retro:"+g.systemId;
+  } else if(nav_.screen==Screen::RetroTab){
     marker.screen="retro"; marker.row=nav_.retroRow;
     marker.focus=nav_.retroCol; marker.scroll=(int)nav_.retroScroll;
+    marker.category="retro:"+g.systemId;
   } else {
     marker.screen=nav_.screen==Screen::Library?"biblioteca":"home";
     marker.row=nav_.row; marker.focus=nav_.col;
@@ -161,22 +168,23 @@ void App::restoreReturnMarker(){
   std::string text; ReturnMarker m;
   if(!files_.readText(store_.paths().returnMarker(),text)||
      !parseReturnMarker(text,m)) return;
-  if(m.screen=="retro"&&!retroTab_.empty()){
-    nav_.screen=Screen::RetroTab;
-    nav_.retroRow=std::max(0,std::min(m.row,(int)retroTab_.size()-1));
-    for(int i=0;i<(int)retroTab_.size();i++)
-      if(retroTab_[i].id==m.systemId) nav_.retroRow=i;
-    const GameList& games=retroTab_[nav_.retroRow].games;
-    nav_.retroCol=std::max(0,std::min(m.focus,
-                                      (int)games.size()-1));
-    for(int i=0;i<(int)games.size();i++)
-      if(games[i].name==m.game) nav_.retroCol=i;
-    nav_.retroDesiredCol=nav_.retroCol;
-    nav_.retroScroll=(float)m.scroll;
-    std::printf("metrone: retorno p/ aba retro (%s)\n",
+  if(m.screen=="retro"||m.screen=="biblioteca"){
+    // Retorno cai na Biblioteca, mesma categoria e jogo focado.
+    nav_.screen=Screen::Library;
+    std::string cat=m.category.empty()&&!m.systemId.empty()
+        ?"retro:"+m.systemId:m.category;
+    for(int i=0;i<(int)libCats_.size();i++)
+      if(libCats_[i].id==cat) lib_.category=i;
+    lib_.focus=m.focus; lib_.scroll=(float)m.scroll;
+    lib_.zone=LibraryZone::Grid;
+    if(!libCats_.empty()){
+      std::vector<int> vis=libraryVisible(
+          libItems_,libCats_[lib_.category].id,lib_.query,lib_.sort);
+      for(int i=0;i<(int)vis.size();i++)
+        if(libItems_[vis[i]].game.name==m.game) lib_.focus=i;
+    }
+    std::printf("metrone: retorno p/ biblioteca (%s)\n",
                 m.game.c_str());
-  } else if(m.screen=="biblioteca"){
-    nav_.screen=Screen::Library; nav_.libraryIndex=m.focus;
   } else {
     nav_.row=m.row; nav_.col=m.focus; nav_.desiredCol=m.focus;
     nav_.scroll=(float)m.scroll;
@@ -195,6 +203,7 @@ int App::run(){
     bool upEdge=pad.up&&!prevPad_.up, downEdge=pad.down&&!prevPad_.down;
     bool leftEdge=pad.left&&!prevPad_.left;
     bool rightEdge=pad.right&&!prevPad_.right;
+    bool rbEdge=pad.rb&&!prevPad_.rb;
     prevPad_=pad;
     // Modal Y aberto: ele consome o controle, estante parada.
     if(retroModalOpen_){
@@ -224,6 +233,11 @@ int App::run(){
       if(!platform_.beginFrame()) return 1;
       frame(pad); platform_.endFrame(); continue;
     }
+    if(nav_.screen==Screen::Library&&!retroModalOpen_){
+      libraryFrame(pad);
+      if(!platform_.beginFrame()) return 1;
+      frame(pad); platform_.endFrame(); continue;
+    }
     // Y em jogo retro abre o Modal (nao a biblioteca).
     if(yEdge){
       const Game* g=focusedGame();
@@ -233,6 +247,13 @@ int App::run(){
         if(!platform_.beginFrame()) return 1;
         frame(pad); platform_.endFrame(); continue;
       }
+    }
+    if(rbEdge&&nav_.screen==Screen::Home){
+      // Atalho da home cai na categoria Emuladores da Biblioteca.
+      rebuildLibrary();
+      for(int i=0;i<(int)libCats_.size();i++)
+        if(libCats_[i].id=="emuladores") lib_.category=i;
+      lib_.focus=0; lib_.zone=LibraryZone::Grid;
     }
     std::vector<int> rowSizes;
     for(const RowConfig& r:config_.home.rows)
@@ -289,6 +310,8 @@ void App::frame(const PadState&){
   if(splash) drawSplash(batch);
   else if(config_.debugVisual) drawDebug(batch);
   else if(nav_.screen==Screen::Library) drawLibrary(batch);
+  else if(nav_.screen==Screen::Settings||
+          nav_.screen==Screen::Network) drawSettings(batch);
   else if(nav_.screen==Screen::RetroTab) drawRetroTab(batch);
   else drawHome(batch);
   if(retroModalOpen_&&!splash) drawRetroModal(batch);
@@ -407,7 +430,7 @@ void App::drawTile(QuadBatcher& batch,const Rect& r,const Game& game,
                 r.bottom()-9,0xFFFFFFFFu,fontTextureId_);
 }
 void App::drawHome(QuadBatcher& batch){
-  drawTextQuads(batch,assets_.font(),17,"RB  Retro",
+  drawTextQuads(batch,assets_.font(),17,"Y  Biblioteca",
                 th::kCanvasW-220,64,0xFFB9C6D4u,fontTextureId_);
   float baseY=th::kMainRowBaseY-nav_.scroll;
   int visibleRow=0;
@@ -441,16 +464,6 @@ void App::drawHome(QuadBatcher& batch){
     visibleRow++;
   }
 }
-void App::drawLibrary(QuadBatcher& batch){
-  GridLayout g=computeGrid(config_.home.library,th::kCanvasW,th::kCanvasH);
-  for(size_t i=0;i<catalog_.size();i++){
-    Rect cell=gridCell(g,th::kMarginX,120.0f,(int)i);
-    if(cell.bottom()>th::kCanvasH) continue;
-    drawTile(batch,cell,catalog_[i],
-             (int)i==nav_.libraryIndex,1.0f);
-  }
-}
-
 void App::drawRetroTab(QuadBatcher& batch){
   drawTextQuads(batch,assets_.font(),44,"Retro",th::kMarginX,84,
                 0xFFFFFFFFu,fontTextureId_);
