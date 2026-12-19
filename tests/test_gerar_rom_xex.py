@@ -64,7 +64,7 @@ class TestGenerator(unittest.TestCase):
         dest = self.tmp / "Retro/Super Nintendo/Jogo Teste"
         txt = (dest / "rom.txt").read_text()
         self.assertIn("titleid=4D54", txt)
-        self.assertIn(r"rom=Usb0:\roms\snes\Jogo Teste (USA).sfc", txt)
+        self.assertIn(r"rom=Hdd1:\Apps\Salvia360\roms\snes\Jogo Teste (USA).sfc", txt)
         tid = read_title_id((dest / "default.xex").read_bytes())
         (dest / "rom.txt").write_text(txt.replace("patch=", "patch=traducao.ips"))
         self.assertEqual(self.run_gen(self.tmp).returncode, 0)
