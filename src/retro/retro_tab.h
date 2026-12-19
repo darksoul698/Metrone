@@ -12,12 +12,51 @@
 #include "config/config.h"
 #include "data/game.h"
 #include "paths/state.h"
+#include "retro/retro.h"
+#include "retro/systems.h"
 namespace metrone {
 struct RetroTabSystem {
   std::string id;       // genesis, snes...
-  std::string display;  // Genesis, Super Nintendo...
+  std::string display;  // Megadrive / Genesis, Super Nintendo...
   GameList games;
+  // Reaproveitado da instalacao do Salvia (somente leitura):
+  std::string coreFile;       // Genesis-Plus-GX.xex
+  std::string formatLine;     // 4:3 - 320x224 - cartucho - A B C
+  std::string assetsDir;      // config/<emu>.cfg: assets=
+  std::string titlePath;      // <assets>\title.png (logo do console)
+  std::string backgroundPath; // <assets>\background.jpg
+  std::string musicFile;      // music_file= (fundo musical do sistema)
+  bool hasTitle=false, hasBackground=false, hasPackedArt=false;
 };
+// Uma aba do Salvia como esta na instalacao do dono:
+// salvia.cfg (emulators=ordem) + config/<emu>.cfg por sistema.
+// name= e o nome exato da aba; assets=/title_bkg_assets= guardam
+// title.png, background.jpg, box2d/snap/snaptit/synopsis ou o
+// pacote images.bin; rom_directory= casa com a pasta da ROM.
+struct SalviaEmuConfig {
+  std::string internalName;  // nome do arquivo config/<emu>.cfg
+  std::string name, system, description, executable, romDirectory;
+  std::string assets, titleBkgAssets, musicFile;
+};
+std::vector<std::string> parseSalviaEmulatorList(
+    const std::string& salviaCfgText);
+SalviaEmuConfig parseSalviaEmuConfig(const std::string& internalName,
+                                     const std::string& text);
+// Casa cada sistema da aba com a config do Salvia (pasta da ROM,
+// executavel ou nome interno), troca o nome da fileira pelo name=
+// dele e aponta capa/fundo p/ a arte ja baixada (box2d/snap) e
+// save/state/cheat/.opt existentes viram selo no jogo. Le da
+// pasta dele em tempo de execucao; nada e copiado p/ o repo.
+// exists recebe caminho alias (Hdd1:\...); quem chama traduz.
+void applySalviaConfigs(std::vector<RetroTabSystem>& tab,
+                        const Config& cfg,
+                        const std::vector<SalviaEmuConfig>& emus,
+                        const FileExists& exists);
+// Caminhos candidatos da arte de um jogo na pasta assets do emu.
+std::string salviaBoxArtPath(const std::string& assetsDir,
+                             const std::string& romFileName);
+std::string salviaSnapPath(const std::string& assetsDir,
+                           const std::string& romFileName);
 // biblioteca.txt v2: sistema|display|nome|rom|crc32|capa|traducoes
 // ROM mora em <retro_cores_pasta>\roms\<pasta>\<rom>; pasta do dono
 // preserva caixa (Genesis com G maiusculo). Linha quebrada ignora.

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <map>
 #include <sstream>
 #include "retro/autoboot.h"
 namespace metrone {
@@ -17,8 +18,8 @@ static std::string lower2(std::string s){
 }
 std::string retroRomFolder(const std::string& systemId){
   // Pastas reais do dono (foto 2026-12-19): Genesis com G maiusculo.
-  if(systemId=="genesis"||systemId=="megadrive") return "Genesis";
-  return systemId;
+  const RetroSystem* s=findRetroSystem(systemId);
+  return s?s->romFolder:systemId;
 }
 std::vector<RetroTabSystem> parseRetroLibrary(const std::string& text,
                                               const Config& cfg){
@@ -36,8 +37,17 @@ std::vector<RetroTabSystem> parseRetroLibrary(const std::string& text,
     std::string id=lower2(tok[0]);
     RetroTabSystem* sys=nullptr;
     for(auto& s:out) if(s.id==id){ sys=&s; break; }
-    if(!sys){ out.push_back({id,tok[1].empty()?id:tok[1],{}});
-              sys=&out.back(); }
+    if(!sys){
+      // Nome da fileira: formato original do console (tabela),
+      // nao o rotulo generico da biblioteca ("Genesis" vira
+      // "Megadrive / Genesis"); config do Salvia sobrescreve.
+      const RetroSystem* rs=findRetroSystem(id);
+      RetroTabSystem ns;
+      ns.id=id;
+      ns.display=rs?rs->name:(tok[1].empty()?id:tok[1]);
+      if(rs){ ns.coreFile=rs->defaultCore;
+              ns.formatLine=retroFormatLine(*rs); }
+      out.push_back(ns); sys=&out.back(); }
     Game g; g.name=tok[2]; g.platform=Platform::Retro;
     g.systemId=id; g.titleId=retroTitleId(id,tok[2]);
     g.path=cfg.retroCoresDir+"\\roms\\"+retroRomFolder(id)+"\\"+tok[3];
@@ -48,6 +58,137 @@ std::vector<RetroTabSystem> parseRetroLibrary(const std::string& text,
     std::sort(s.games.begin(),s.games.end(),
               [](const Game& a,const Game& b){return a.name<b.name;});
   return out;
+}
+// --- Instalacao do Salvia: nomes/assets/dados (somente leitura) ---
+static std::map<std::string,std::string> parseKv(
+    const std::string& text){
+  std::map<std::string,std::string> kv;
+  std::stringstream ss(text); std::string line;
+  while(std::getline(ss,line)){
+    line=trim2(line);
+    if(line.empty()||line[0]=='#'||line[0]==';') continue;
+    size_t eq=line.find('=');
+    if(eq==std::string::npos) continue;
+    kv[lower2(trim2(line.substr(0,eq)))]=trim2(line.substr(eq+1));
+  }
+  return kv;
+}
+std::vector<std::string> parseSalviaEmulatorList(
+    const std::string& salviaCfgText){
+  std::vector<std::string> out;
+  auto kv=parseKv(salviaCfgText);
+  auto it=kv.find("emulators");
+  if(it==kv.end()) return out;
+  std::stringstream ss(it->second); std::string tok;
+  while(ss>>tok) out.push_back(tok);
+  return out;
+}
+SalviaEmuConfig parseSalviaEmuConfig(const std::string& internalName,
+                                     const std::string& text){
+  auto kv=parseKv(text);
+  SalviaEmuConfig e; e.internalName=internalName;
+  auto get=[&](const char* k){ auto i=kv.find(k);
+    return i==kv.end()?std::string():i->second; };
+  e.name=get("name"); e.system=get("system");
+  e.description=get("description");
+  e.executable=get("executable");  // pode listar varios com ';'
+  size_t semi=e.executable.find(';');
+  if(semi!=std::string::npos)
+    e.executable=trim2(e.executable.substr(0,semi));
+  e.romDirectory=get("rom_directory"); e.assets=get("assets");
+  e.titleBkgAssets=get("title_bkg_assets");
+  e.musicFile=get("music_file");
+  return e;
+}
+static std::string lastComponent(std::string p){
+  while(!p.empty()&&(p.back()=='\\'||p.back()=='/')) p.pop_back();
+  size_t s=p.find_last_of("\\/");
+  return s==std::string::npos?p:p.substr(s+1);
+}
+static std::string joinWin(const std::string& a,
+                           const std::string& b){
+  if(a.empty()) return b;
+  char last=a.back();
+  return (last=='\\'||last=='/')?a+b:a+"\\"+b;
+}
+// assets= pode ser relativo a pasta do Salvia (assets\snes) ou
+// absoluto; idem title_bkg_assets=/music_file=.
+static std::string resolveSalviaPath(const Config& cfg,
+                                     const std::string& p){
+  if(p.empty()) return p;
+  if(p.find(':')!=std::string::npos) return p;  // Hdd:\, game:\...
+  return joinWin(cfg.retroCoresDir,p);
+}
+std::string salviaBoxArtPath(const std::string& assetsDir,
+                             const std::string& romFileName){
+  return joinWin(joinWin(assetsDir,"box2d"),
+                 fileStem(romFileName)+".png");
+}
+std::string salviaSnapPath(const std::string& assetsDir,
+                           const std::string& romFileName){
+  return joinWin(joinWin(assetsDir,"snap"),
+                 fileStem(romFileName)+".png");
+}
+void applySalviaConfigs(std::vector<RetroTabSystem>& tab,
+                        const Config& cfg,
+                        const std::vector<SalviaEmuConfig>& emus,
+                        const FileExists& exists){
+  auto has=[&](const std::string& p){
+    return exists&&!p.empty()&&exists(p); };
+  for(auto& sys:tab){
+    const RetroSystem* rs=findRetroSystem(sys.id);
+    const SalviaEmuConfig* match=nullptr;
+    for(const auto& e:emus){
+      bool byFolder=!e.romDirectory.empty()&&
+        lower2(lastComponent(e.romDirectory))==
+          lower2(retroRomFolder(sys.id));
+      bool byCore=rs&&!e.executable.empty()&&
+        lower2(lastComponent(e.executable))==
+          lower2(rs->defaultCore)&&
+        (e.romDirectory.empty()||byFolder);
+      bool byName=lower2(e.internalName)==lower2(sys.id)||
+        lower2(e.system)==lower2(sys.id);
+      if(byFolder||byName||byCore){ match=&e; break; }
+    }
+    if(match){
+      if(!match->name.empty()) sys.display=match->name;
+      if(!match->executable.empty())
+        sys.coreFile=lastComponent(match->executable);
+      std::string assets=resolveSalviaPath(cfg,match->assets);
+      std::string titleDir=match->titleBkgAssets.empty()?assets
+        :resolveSalviaPath(cfg,match->titleBkgAssets);
+      sys.assetsDir=assets;
+      sys.titlePath=joinWin(titleDir,"title.png");
+      sys.backgroundPath=joinWin(titleDir,"background.jpg");
+      sys.hasTitle=has(sys.titlePath);
+      sys.hasBackground=has(sys.backgroundPath);
+      sys.hasPackedArt=has(joinWin(assets,"images.bin"));
+      sys.musicFile=resolveSalviaPath(cfg,match->musicFile);
+    }
+    for(auto& g:sys.games){
+      std::string romFile=lastComponent(g.path);
+      std::string stem=fileStem(romFile);
+      if(!sys.assetsDir.empty()){
+        std::string box=salviaBoxArtPath(sys.assetsDir,romFile);
+        if(has(box)){ g.coverPath=box; g.hasCover=true; }
+        std::string snap=salviaSnapPath(sys.assetsDir,romFile);
+        if(has(snap)){ g.backgroundPath=snap;
+                       g.hasBackground=true; }
+      }
+      // Dados do dono: save/state/cheat/.opt ja existentes.
+      std::string data=joinWin(cfg.retroCoresDir,"data");
+      g.hasSave=has(joinWin(joinWin(data,"saves"),stem+".srm"));
+      g.hasState=has(joinWin(joinWin(data,"states"),
+                             stem+".state"));
+      if(rs&&!rs->coreName.empty())
+        g.hasCheat=has(joinWin(joinWin(joinWin(data,"cheats"),
+                                       rs->coreName),
+                               stem+".cht"));
+      std::string romDir=g.path.substr(
+          0,g.path.size()-romFile.size());
+      g.hasOpt=has(romDir+stem+".opt");
+    }
+  }
 }
 std::uint32_t retroTitleId(const std::string& systemId,
                            const std::string& name){

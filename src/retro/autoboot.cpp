@@ -132,16 +132,10 @@ std::string resolveRunnerPath(const Config& cfg,
   if(it!=cfg.retroRunners.end()) name=it->second;
   else if(!cfg.retroRunner.empty()) name=cfg.retroRunner;
   else {
-    // .xex do core dentro da pasta do Salvia (pacote dele).
-    static const std::map<std::string,std::string> cores={
-      {"nes","Nestopia.xex"},{"snes","Snes9x.xex"},
-      {"genesis","Genesis-Plus-GX.xex"},{"sms","Genesis-Plus-GX.xex"},
-      {"gb","Gambatte.xex"},{"gba","mgba.xex"},
-      {"pce","beetle-pce.xex"},{"neogeo","mame-2003-plus.xex"},
-      {"arcade","mame-2003-plus.xex"},{"ps1","pcsxr-360.xex"},
-      {"n64","xbox64.xex"}};
-    auto c=cores.find(systemId);
-    name=c!=cores.end()?c->second:"default.xex";
+    // .xex do core dentro da pasta do Salvia (pacote dele):
+    // tabela completa em systems.cpp (todas as pastas dele).
+    const RetroSystem* rs=findRetroSystem(systemId);
+    name=rs?rs->defaultCore:"default.xex";
   }
   if(name.find('/')!=std::string::npos||
      name.find('\\')!=std::string::npos||

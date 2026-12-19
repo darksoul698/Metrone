@@ -33,6 +33,34 @@ bool App::init(){
   { std::string lib;  // aba Retro: biblioteca do enriquecedor
     if(files_.readText(config_.retroLibrary,lib))
       retroTab_=parseRetroLibrary(lib,config_);
+    // Nomes/assets/dados da instalacao do Salvia (somente
+    // leitura): salvia.cfg lista as abas, config/<emu>.cfg traz
+    // name=/assets=/rom_directory= de cada uma. Alias Hdd1: nao
+    // resolve no kernel: traduz e tenta os outros dispositivos.
+    auto readSalvia=[this](const std::string& alias,
+                           std::string& out){
+      for(const std::string& cand:devicePathCandidates(alias))
+        if(files_.readText(cand,out)) return true;
+      return false; };
+    std::string salviaCfg;
+    if(readSalvia(config_.retroSalviaCfg,salviaCfg)){
+      std::vector<SalviaEmuConfig> emus;
+      for(const std::string& emu:
+            parseSalviaEmulatorList(salviaCfg)){
+        std::string text;
+        std::string path=config_.retroCoresDir+"\\config\\"+emu+
+                         ".cfg";
+        if(readSalvia(path,text))
+          emus.push_back(parseSalviaEmuConfig(emu,text));
+      }
+      auto exists=[this](const std::string& alias){
+        for(const std::string& cand:devicePathCandidates(alias))
+          if(files_.exists(cand)) return true;
+        return false; };
+      applySalviaConfigs(retroTab_,config_,emus,exists);
+      std::printf("metrone: salvia %u aba(s) lidas\n",
+                  (unsigned)emus.size());
+    }
     std::printf("metrone: aba retro %u sistema(s)\n",
                 (unsigned)retroTab_.size()); }
   restoreReturnMarker();
@@ -415,6 +443,11 @@ void App::drawRetroTab(QuadBatcher& batch){
       drawTextQuads(batch,assets_.font(),22,sys.display,
                     th::kMarginX,rowTitleBaseline(baseY,tileH),
                     0xFFFFFFFFu,fontTextureId_);
+      if(!sys.formatLine.empty())
+        drawTextQuads(batch,assets_.font(),15,sys.formatLine,
+            th::kMarginX+18+(float)sys.display.size()*11.0f,
+            rowTitleBaseline(baseY,tileH),0xFF8FA3B8u,
+            fontTextureId_);
       for(int pass=0;pass<2;pass++)
         for(const TilePlacement& tp:layout.tiles){
           bool focused=row==nav_.retroRow&&tp.index==nav_.retroCol;
@@ -437,13 +470,24 @@ void App::drawRetroModal(QuadBatcher& batch){
   if(!g) return;
   RetroGameOptions o=optionsFor(*g);
   auto fields=retroModalFields(g->systemId,o,retroBadges(*g,0,o));
-  float x=290,y=70,w=700,h=56+36*(float)fields.size();
+  float x=290,y=70,w=700,h=72+36*(float)fields.size();
   batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xA6000000u);
   batch.solid({x,y,w,h},0xF2141C26u,8);
   drawTextQuads(batch,assets_.font(),22,g->name,x+28,y+38,
                 0xFFFFFFFFu,fontTextureId_);
+  if(const RetroSystem* rs=findRetroSystem(g->systemId)){
+    std::string line=rs->name+" - "+retroFormatLine(*rs);
+    std::string seals;
+    if(g->hasSave) seals+=" [save]";
+    if(g->hasState) seals+=" [state - continuar]";
+    if(g->hasCheat) seals+=" [cheats]";
+    if(g->hasOpt) seals+=" [opcoes do core]";
+    drawTextQuads(batch,assets_.font(),15,
+        truncateText(assets_.font(),15,line+seals,w-56),
+        x+28,y+60,0xFF8FA3B8u,fontTextureId_);
+  }
   for(size_t i=0;i<fields.size();i++){
-    float fy=y+76+36*(float)i;
+    float fy=y+92+36*(float)i;
     bool sel=(int)i==retroModalField_;
     if(sel) batch.solid({x+16,fy-24,w-32,32},0xFF1F6F43u,4);
     drawTextQuads(batch,assets_.font(),17,fields[i].label,x+28,fy,

@@ -24,7 +24,7 @@ int main(){
   CHECK(cleanRomTitle("1942 (Japan).nes")=="1942");
   CHECK(retroFallbackInitial("zelda")=='Z');
   // Tabela e extensao
-  CHECK(retroSystems().size()==11);
+  CHECK(retroSystems().size()>=39);
   CHECK(findRetroSystem("snes")!=nullptr);
   CHECK(findRetroSystem("atari")==nullptr);
   CHECK(retroSystemForExtension("sfc")->id=="snes");
@@ -33,7 +33,7 @@ int main(){
   Config cfg;
   const RetroSystem* snes=findRetroSystem("snes");
   CHECK(resolveCorePath(cfg,*snes)
-        =="game:/retro/cores/snes9x_libretro.xex");
+        =="game:/retro/cores/Snes9x.xex");
   cfg.retroCores["snes"]="snes9x2005_libretro.xex";
   CHECK(resolveCorePath(cfg,*snes)
         =="game:/retro/cores/snes9x2005_libretro.xex");
@@ -54,7 +54,7 @@ int main(){
     {"jogo.nes",false,10},              // extensao de outro sistema
     {"RPG",true,0}};
   fs["game:/retro/roms/snes/RPG"]={{"Chrono Trigger (USA).sfc",false,1}};
-  fs["game:/retro/roms/ps1"]={
+  fs["game:/retro/roms/psx"]={
     {"Final Fantasy VII (USA) (Disc 1).cue",false,100},
     {"Final Fantasy VII (USA) (Disc 1).bin",false,700000000},
     {"Metal Gear Solid (USA).chd",false,500000000}};
@@ -72,7 +72,7 @@ int main(){
     CHECK(g.platform==Platform::Retro);
     CHECK(!g.corePath.empty());
     if(g.systemId=="snes") snesCount++;
-    if(g.systemId=="ps1") ps1Count++;
+    if(g.systemId=="psx") ps1Count++;
     if(g.name=="Super Mario World") marioCover=g.hasCover;
   }
   CHECK(snesCount==3); CHECK(ps1Count==2); CHECK(marioCover);
@@ -81,7 +81,7 @@ int main(){
   CHECK(scanRetroRoms(off,list,exists).empty());
   // Colecoes automaticas + fileira + busca junto do catalogo 360
   auto rows=retroCollections(roms);
-  CHECK(rows.size()==4);  // Retrogames + nes + snes + ps1
+  CHECK(rows.size()==4);  // Retrogames + nes + snes + psx
   CHECK(rows[0].key=="retro"&&rows[0].title=="Retrogames");
   GameList all=fakeCatalog();
   all.insert(all.end(),roms.begin(),roms.end());
@@ -360,6 +360,48 @@ int main(){
   RetroGenerateResult gen2=generateRetroShortcut(
       genFake,tabCfg,tab[0].games[1],"Genesis");
   CHECK(gen2.ok&&!gen2.created);  // idempotente
+  // Nome da fileira no formato original + formato do console
+  CHECK(tab[0].display=="Megadrive / Genesis");
+  CHECK(tab[1].display=="Super Nintendo / Super Famicom");
+  CHECK(tab[0].coreFile=="Genesis-Plus-GX.xex");
+  CHECK(tab[0].formatLine.find("320x224")!=std::string::npos);
+  CHECK(findRetroSystem("Genesis")->id=="genesis");
+  CHECK(findRetroSystem("ps1")->id=="psx");
+  CHECK(findRetroSystem("vb")->id=="virtualboy");
+  CHECK(resolveRunnerPath(tabCfg,"atarilynx")==
+        "Hdd1:/Apps/Salvia360/beetle-lynx.xex");
+  CHECK(resolveRunnerPath(tabCfg,"x68000")==
+        "Hdd1:/Apps/Salvia360/px68k.xex");
+  // Instalacao do Salvia: salvia.cfg + config/<emu>.cfg mandam
+  auto emuList=parseSalviaEmulatorList(
+    "# comentario\nemulators=genesis snes psx\nmusicVolume=7\n");
+  CHECK(emuList.size()==3&&emuList[0]=="genesis");
+  SalviaEmuConfig emuGen=parseSalviaEmuConfig("genesis",
+    "name=Mega Drive / Genesis (aba dele)\n"
+    "system=genesis\nexecutable=Genesis-Plus-GX.xex;picodrive.xex\n"
+    "rom_directory=Hdd:\\Apps\\Salvia360\\roms\\Genesis\n"
+    "assets=assets\\genesis\nmusic_file=assets\\music\\genesis.mp3\n");
+  CHECK(emuGen.name=="Mega Drive / Genesis (aba dele)");
+  CHECK(emuGen.executable=="Genesis-Plus-GX.xex");
+  std::set<std::string> salviaFiles={
+    "Hdd1:/Apps/Salvia360\\assets\\genesis\\title.png",
+    "Hdd1:/Apps/Salvia360\\assets\\genesis\\background.jpg",
+    "Hdd1:/Apps/Salvia360\\assets\\genesis\\box2d\\Vectorman.png",
+    "Hdd1:/Apps/Salvia360\\data\\saves\\Vectorman.srm",
+    "Hdd1:/Apps/Salvia360\\data\\states\\Vectorman.state",
+    "Hdd1:/Apps/Salvia360\\data\\cheats\\Genesis Plus GX\\"
+      "Vectorman.cht",
+    "Hdd1:/Apps/Salvia360\\roms\\Genesis\\Vectorman.opt"};
+  applySalviaConfigs(tab,tabCfg,{emuGen},
+    [&](const std::string& p){ return salviaFiles.count(p)>0; });
+  CHECK(tab[0].display=="Mega Drive / Genesis (aba dele)");
+  CHECK(tab[0].hasTitle&&tab[0].hasBackground);
+  CHECK(tab[0].musicFile.find("genesis.mp3")!=std::string::npos);
+  const Game& vectTab=tab[0].games[1];
+  CHECK(vectTab.hasCover&&vectTab.coverPath.find("box2d")!=
+        std::string::npos);
+  CHECK(vectTab.hasSave&&vectTab.hasState&&vectTab.hasCheat&&vectTab.hasOpt);
+  CHECK(!tab[0].games[0].hasSave);  // Sonic sem save: sem selo
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("testes retro OK\n");
   return 0;

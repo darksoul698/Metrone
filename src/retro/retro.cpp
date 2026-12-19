@@ -120,7 +120,7 @@ GameList scanRetroRoms(const Config& cfg,const DirLister& list,
   if(!cfg.retroEnabled||!list) return out;
   for(const auto& sys:retroSystems()){
     std::set<std::string> seen;
-    scanDir(cfg,sys,joinPath(joinPath(cfg.retroBase,"roms"),sys.id),
+    scanDir(cfg,sys,joinPath(joinPath(cfg.retroBase,"roms"),sys.romFolder),
             0,list,exists,out,seen);
   }
   std::sort(out.begin(),out.end(),[](const Game& a,const Game& b){

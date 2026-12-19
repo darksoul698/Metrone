@@ -21,6 +21,10 @@ struct Game {
   // core resolvido e arte do cache de thumbnails, se houver.
   std::string systemId, corePath, coverPath, backgroundPath;
   bool msu1=false;  // SNES com .msu+.pcm ao lado (selo [MSU-1])
+  // Dados ja existentes na instalacao do Salvia (somente leitura):
+  // data\saves\<rom>.srm, data\states\<rom>.state,
+  // data\cheats\<core>\<rom>.cht, <rom>.opt ao lado da ROM.
+  bool hasSave=false, hasState=false, hasCheat=false, hasOpt=false;
 };
 using GameList = std::vector<Game>;
 } // namespace metrone
