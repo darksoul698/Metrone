@@ -201,6 +201,17 @@ class XsdkPlatform : public IPlatform {
     textures_.push_back(std::move(tex));
     return (int)textures_.size()-1;
   }
+  bool updateTexture(int textureId,int w,int h,bool alphaOnly,
+                     const std::uint8_t* pixels) override {
+    if(textureId<0||textureId>=(int)textures_.size()||!pixels)
+      return false;
+    XsdkTexture* tex=textures_[textureId].get();
+    if((int)tex->width!=w||(int)tex->height!=h) return false;
+    xsdk_texture_upload(tex,0,pixels,
+                        (std::uint32_t)(alphaOnly?w:w*4));
+    xsdk_gpu_invalidate(tex->address,tex->size_bytes);
+    return true;
+  }
  private:
   XsdkShader vs_{},ps_{};
   volatile std::uint32_t* verts_=nullptr;

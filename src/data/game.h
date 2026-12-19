@@ -20,6 +20,7 @@ struct Game {
   // Retrogame (platform=Retro, docs/RETRO.md): sistema libretro,
   // core resolvido e arte do cache de thumbnails, se houver.
   std::string systemId, corePath, coverPath, backgroundPath;
+  bool msu1=false;  // SNES com .msu+.pcm ao lado (selo [MSU-1])
 };
 using GameList = std::vector<Game>;
 } // namespace metrone

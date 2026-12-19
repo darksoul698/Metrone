@@ -90,6 +90,20 @@ Config parseConfig(const std::string& text){
     else if(k=="retro_pasta_base"&&!v.empty()) c.retroBase=v;
     else if(k=="retro_retroarch"&&!v.empty()) c.retroArch=v;
     else if(k=="retro_baixar_capas"&&has) c.retroDownloadCovers=n!=0;
+    else if(k=="retro_modo") c.retroAutoboot=v!="launchdata";
+    else if(k=="retro_cores_pasta"&&!v.empty()) c.retroCoresDir=v;
+    else if(k=="retro_runner"&&!v.empty()) c.retroRunner=v;
+    else if(k=="retro_retorno"&&!v.empty()) c.retroReturn=v;
+    else if(k=="retro_salvia_cfg"&&!v.empty()) c.retroSalviaCfg=v;
+    else if(k=="retro_atalho_opcoes"&&!v.empty()) c.retroShortcutOptions=v;
+    else if(k=="retro_atalho_sair"&&!v.empty()) c.retroShortcutExit=v;
+    else if(k=="ra_usuario") c.raUser=v;
+    else if(k=="ra_token") c.raToken=v;
+    else if(k.rfind("retro_runner_",0)==0&&!v.empty()){
+      std::string id=k.substr(13); bool ok=!id.empty();
+      for(char ch:id) ok=ok&&((ch>='a'&&ch<='z')||(ch>='0'&&ch<='9')||ch=='_');
+      if(ok) c.retroRunners[id]=v;
+    }
     else if(k.rfind("retro_core_",0)==0&&!v.empty()){
       std::string id=k.substr(11); bool ok=!id.empty();
       for(char ch:id) ok=ok&&((ch>='a'&&ch<='z')||(ch>='0'&&ch<='9')||ch=='_');
@@ -129,6 +143,19 @@ std::string serializeConfig(const Config& c){
   o<<"retro_baixar_capas="<<(c.retroDownloadCovers?1:0)<<"\n";
   for(const auto& kv:c.retroCores)
     o<<"retro_core_"<<kv.first<<"="<<kv.second<<"\n";
+  o<<"retro_modo="<<(c.retroAutoboot?"autoboot":"launchdata")<<"\n";
+  o<<"retro_cores_pasta="<<c.retroCoresDir<<"\n";
+  o<<"retro_runner="<<c.retroRunner<<"\n";
+  for(const auto& kv:c.retroRunners)
+    o<<"retro_runner_"<<kv.first<<"="<<kv.second<<"\n";
+  o<<"retro_retorno="<<c.retroReturn<<"\n";
+  o<<"retro_salvia_cfg="<<c.retroSalviaCfg<<"\n";
+  o<<"retro_atalho_opcoes="<<c.retroShortcutOptions<<"\n";
+  o<<"retro_atalho_sair="<<c.retroShortcutExit<<"\n";
+  o<<"ra_usuario="<<c.raUser<<"\n";
+  // Token volta p/ o config.ini do proprio console (e la que ele
+  // mora); nunca para log, repo ou pacote de teste.
+  o<<"ra_token="<<c.raToken<<"\n";
   return o.str();
 }
 } // namespace metrone

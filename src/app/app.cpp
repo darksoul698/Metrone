@@ -26,6 +26,9 @@ bool App::init(){
                      serializeConfig(config_));
   }
   applyState(catalog_,state_);
+  { std::string cache;
+    if(files_.readText(store_.paths().join("retro.cache"),cache))
+      retroCache_=parseRetroCache(cache); }
   assets_.loadFont(config_);   // fallback embutido se faltar
   const Font& font=assets_.font();
   fontTextureId_=platform_.uploadTexture(font.atlasW,font.atlasH,true,
@@ -49,9 +52,103 @@ static int bannerTexture(IPlatform& platform,Assets& assets,
   cache[path]=id;
   return id;
 }
+const Game* App::focusedGame() const {
+  if(nav_.screen==Screen::Library){
+    if(nav_.libraryIndex>=0&&nav_.libraryIndex<(int)catalog_.size())
+      return &catalog_[nav_.libraryIndex];
+    return nullptr;
+  }
+  int visibleRow=0;
+  for(const RowConfig& cfg:config_.home.rows){
+    if(!cfg.visible) continue;
+    if(visibleRow==nav_.row){
+      GameList games=selectRow(catalog_,cfg);
+      if(nav_.col>=0&&nav_.col<(int)games.size()){
+        // selectRow copia: devolve o gemeo no catalogo pelo caminho.
+        for(const Game& g:catalog_)
+          if(g.path==games[nav_.col].path&&g.name==games[nav_.col].name)
+            return &g;
+      }
+      return nullptr;
+    }
+    visibleRow++;
+  }
+  return nullptr;
+}
+RetroGameOptions App::optionsFor(const Game& g) const {
+  auto it=retroCache_.find(g.path);
+  RetroGameOptions o=it!=retroCache_.end()?it->second
+                                          :defaultRetroOptions(g.systemId);
+  if(g.msu1) o.msu1=true;
+  return sanitizeRetroOptions(g.systemId,o);
+}
+void App::saveRetroCache(){
+  files_.writeText(store_.paths().join("retro.cache"),
+                   serializeRetroCache(retroCache_));
+}
+bool App::launchRetro(const Game& g){
+  ReturnMarker marker;
+  marker.screen=nav_.screen==Screen::Library?"biblioteca":"home";
+  marker.row=nav_.row; marker.focus=nav_.col; marker.systemId=g.systemId;
+  RetroLaunchPlan plan=buildRetroLaunchPlan(config_,g,optionsFor(g),marker);
+  if(!writeRetroLaunchPlan(files_,plan,store_.paths().returnMarker())){
+    std::printf("metrone: autoboot falhou ao gravar (nao lancou)\n");
+    return false;
+  }
+  // Token RA nunca no log: so usuario mascarado.
+  std::printf("metrone: retro %s via %s (modo %s, ra %s)\n",
+              g.name.c_str(),plan.runnerPath.c_str(),
+              plan.useAutoboot?"autoboot":"launchdata",
+              maskSecret(config_.raToken).c_str());
+  return platform_.launchTitle(plan.runnerPath);
+}
 int App::run(){
   while(true){
     PadState pad=platform_.readPad();
+    bool yEdge=pad.y&&!prevPad_.y, aEdge=pad.a&&!prevPad_.a;
+    bool bEdge=pad.b&&!prevPad_.b;
+    bool upEdge=pad.up&&!prevPad_.up, downEdge=pad.down&&!prevPad_.down;
+    bool leftEdge=pad.left&&!prevPad_.left;
+    bool rightEdge=pad.right&&!prevPad_.right;
+    prevPad_=pad;
+    // Modal Y aberto: ele consome o controle, estante parada.
+    if(retroModalOpen_){
+      nav_.prevPad=pad;
+      const Game* g=focusedGame();
+      if(!g||g->platform!=Platform::Retro){ retroModalOpen_=false; }
+      else {
+        auto fields=retroModalFields(g->systemId,optionsFor(*g),
+                                     retroBadges(*g,0,optionsFor(*g)));
+        int count=(int)fields.size();
+        if(downEdge) retroModalField_=(retroModalField_+1)%count;
+        if(upEdge) retroModalField_=(retroModalField_+count-1)%count;
+        if(leftEdge||rightEdge){
+          RetroGameOptions o=optionsFor(*g);
+          retroModalAdjust(g->systemId,o,
+                           fields[retroModalField_].id,
+                           rightEdge?1:-1);
+          retroCache_[g->path]=o; saveRetroCache();
+        }
+        if(bEdge||yEdge) retroModalOpen_=false;
+        else if(aEdge){
+          if(fields[retroModalField_].id=="jogar"){
+            retroModalOpen_=false; launchRetro(*g);
+          }
+        }
+      }
+      if(!platform_.beginFrame()) return 1;
+      frame(pad); platform_.endFrame(); continue;
+    }
+    // Y em jogo retro abre o Modal (nao a biblioteca).
+    if(yEdge){
+      const Game* g=focusedGame();
+      if(g&&g->platform==Platform::Retro){
+        retroModalOpen_=true; retroModalField_=0;
+        retroModalRom_=g->path; nav_.prevPad=pad;
+        if(!platform_.beginFrame()) return 1;
+        frame(pad); platform_.endFrame(); continue;
+      }
+    }
     std::vector<int> rowSizes;
     for(const RowConfig& r:config_.home.rows)
       if(r.visible) rowSizes.push_back((int)selectRow(catalog_,r).size());
@@ -70,7 +167,10 @@ int App::run(){
         state_.recents.push_back({g.titleId,platform_.nowMs()});
         store_.saveRecents(state_);  // recentes.txt nasce no uso
       }
-      platform_.launchTitle(g.path);
+      const Game* focused=focusedGame();
+      if(focused&&focused->platform==Platform::Retro)
+        launchRetro(*focused);  // autoboot.ini + runner Salvia
+      else platform_.launchTitle(g.path);
     }
     if(!platform_.beginFrame()) return 1;
     frame(pad);
@@ -88,6 +188,7 @@ void App::frame(const PadState&){
   else if(config_.debugVisual) drawDebug(batch);
   else if(nav_.screen==Screen::Library) drawLibrary(batch);
   else drawHome(batch);
+  if(retroModalOpen_&&!splash) drawRetroModal(batch);
   platform_.drawQuads(batch.buildVertices(),batch.quads());
   if(splash&&!assets_.fontFromFile()){
     float a=splashAlpha();
@@ -200,6 +301,27 @@ void App::drawLibrary(QuadBatcher& batch){
     if(cell.bottom()>th::kCanvasH) continue;
     drawTile(batch,cell,catalog_[i],
              (int)i==nav_.libraryIndex,1.0f);
+  }
+}
+
+void App::drawRetroModal(QuadBatcher& batch){
+  const Game* g=focusedGame();
+  if(!g) return;
+  RetroGameOptions o=optionsFor(*g);
+  auto fields=retroModalFields(g->systemId,o,retroBadges(*g,0,o));
+  float x=290,y=70,w=700,h=56+36*(float)fields.size();
+  batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xA6000000u);
+  batch.solid({x,y,w,h},0xF2141C26u,8);
+  drawTextQuads(batch,assets_.font(),22,g->name,x+28,y+38,
+                0xFFFFFFFFu,fontTextureId_);
+  for(size_t i=0;i<fields.size();i++){
+    float fy=y+76+36*(float)i;
+    bool sel=(int)i==retroModalField_;
+    if(sel) batch.solid({x+16,fy-24,w-32,32},0xFF1F6F43u,4);
+    drawTextQuads(batch,assets_.font(),17,fields[i].label,x+28,fy,
+                  0xFFB9C6D4u,fontTextureId_);
+    drawTextQuads(batch,assets_.font(),17,fields[i].value,x+360,fy,
+                  0xFFFFFFFFu,fontTextureId_);
   }
 }
 void App::drawDebug(QuadBatcher& batch){

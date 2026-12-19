@@ -31,6 +31,11 @@ struct IPlatform {
   // Xenos tiled + fetch constant; A8 amostrado como alpha no shader.
   virtual int uploadTexture(int w,int h,bool alphaOnly,
                             const std::uint8_t* pixels)=0;
+  // Reusa textura ja alocada (slot fixo, docs/IDEIAS-METRO720.md):
+  // upload+invalidate no mesmo endereco, sem create/free durante a
+  // navegacao. false = id invalido ou tamanho diferente do slot.
+  virtual bool updateTexture(int textureId,int w,int h,bool alphaOnly,
+                             const std::uint8_t* pixels)=0;
 };
 IPlatform* createPlatform();  // definido em platform/xsdk
 } // namespace metrone

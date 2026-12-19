@@ -5,6 +5,8 @@
 #include "config/config.h"
 #include "data/catalog.h"
 #include "retro/retro.h"
+#include "retro/autoboot.h"
+#include "paths/state.h"
 using namespace metrone;
 static int failures=0;
 #define CHECK(c) do{ if(!(c)){ std::printf("FALHOU %s:%d %s\n",\
@@ -121,6 +123,139 @@ int main(){
   Config c2=parseConfig(serializeConfig(c));
   CHECK(c2.retroBase==c.retroBase&&c2.retroCores==c.retroCores);
   CHECK(!Config{}.retroDownloadCovers);  // padrao: nao baixar capa
+
+  // --- Autoboot + Modal Y (desenho Metro720 do dono) ---
+  // Runner por sistema + config sobrescrevendo
+  Config ac;
+  CHECK(resolveRunnerPath(ac,"snes")=="Hdd1:/Apps/Salvia360/Snes9x.xex");
+  CHECK(resolveRunnerPath(ac,"ps1")=="Hdd1:/Apps/Salvia360/PCSXReARMed.xex");
+  CHECK(resolveRunnerPath(ac,"n64")=="Hdd1:/Apps/Salvia360/Mupen64Plus.xex");
+  ac.retroRunners["snes"]="Snes9x.xex";
+  CHECK(resolveRunnerPath(ac,"snes")=="Hdd1:/Apps/Salvia360/Snes9x.xex");
+  CHECK(autobootPath(ac)=="Hdd1:/Apps/Salvia360/autoboot.ini");
+  // Opcoes por sistema: padrao, clamp do que nao se aplica
+  CHECK(defaultRetroOptions("gb").shader==ShaderMode::Lcd3x);
+  CHECK(defaultRetroOptions("arcade").shader==ShaderMode::CrtEasyMode);
+  RetroGameOptions wide; wide.aspect=AspectMode::Wide169;
+  wide.wideColumns=20; wide.overclockPercent=200; wide.msu1=true;
+  RetroGameOptions gen=sanitizeRetroOptions("genesis",wide);
+  CHECK(gen.aspect==AspectMode::Wide169&&gen.wideColumns==20);
+  CHECK(gen.overclockPercent==100&&!gen.msu1);
+  RetroGameOptions snesO=sanitizeRetroOptions("snes",wide);
+  CHECK(snesO.wideColumns==0&&snesO.aspect==AspectMode::Original43);
+  CHECK(snesO.msu1);
+  RetroGameOptions ps1O=sanitizeRetroOptions("ps1",wide);
+  CHECK(ps1O.overclockPercent==200&&ps1O.aspect==AspectMode::Wide169);
+  // Selo PT-BR so com CRC conferindo; MSU-1 detectado; auxiliares
+  RetroGameOptions patch; patch.patchPath="game:/patches/jogo.ips";
+  patch.patchBaseCrc32=0x0A2F8288;
+  CHECK(patchBadgePtBr(0x0A2F8288,patch));
+  CHECK(!patchBadgePtBr(0xDEADBEEF,patch));
+  CHECK(!patchBadgePtBr(0,patch));
+  Game msuGame; msuGame.msu1=true; msuGame.systemId="snes";
+  auto badges=retroBadges(msuGame,0x0A2F8288,patch);
+  CHECK(badges.size()==2&&badges[0]=="[PT-BR Disponivel]");
+  CHECK(badges[1]=="[MSU-1]");
+  std::set<std::string> msuFiles={
+    "game:/retro/roms/snes/Jogo.msu","game:/retro/roms/snes/Jogo-1.pcm"};
+  CHECK(detectMsu1("game:/retro/roms/snes/Jogo.sfc",
+        [&](const std::string& p){ return msuFiles.count(p)>0; }));
+  CHECK(!detectMsu1("game:/retro/roms/snes/Jogo.sfc",
+        [](const std::string&){ return false; }));
+  CHECK(isRetroAuxFile("Jogo.msu")&&isRetroAuxFile("Jogo-1.pcm"));
+  CHECK(isRetroAuxFile("traducao.ips")&&!isRetroAuxFile("Jogo.sfc"));
+  // Autoboot ida-e-volta com shader/controle/retorno/atalhos
+  Autoboot ab; ab.rom="Usb0:\\roms\\genesis\\Sonic.md";
+  ab.systemId="genesis"; ab.runner="game:/Cores/salvia_runner.xex";
+  ab.returnPath="Hdd1:\\Apps\\Metrone\\default.xex";
+  ab.shortcutOptions="back+y";  // atalho do projeto antigo, configuravel
+  ab.options=gen; ab.options.control=ControlProfile::LightPhaser;
+  ab.options.patchPath="game:/patches/sonic.ips";
+  ab.options.patchBaseCrc32=0x1234ABCD;
+  Autoboot ab2;
+  CHECK(parseAutoboot(serializeAutoboot(ab),ab2));
+  CHECK(ab2.rom==ab.rom&&ab2.returnPath==ab.returnPath);
+  CHECK(ab2.shortcutOptions=="back+y");
+  CHECK(ab2.options.wideColumns==20);
+  CHECK(ab2.options.control==ControlProfile::LightPhaser);
+  CHECK(ab2.options.patchBaseCrc32==0x1234ABCD);
+  CHECK(!parseAutoboot("lixo=1\n",ab2));
+  // retro.cache ida-e-volta
+  RetroOptionsCache cache; cache[ab.rom]=ab.options;
+  RetroOptionsCache cache2=parseRetroCache(serializeRetroCache(cache));
+  CHECK(cache2.size()==1&&cache2[ab.rom].wideColumns==20);
+  // .cfg/.opt + mescla preservando o resto + RA mascarado
+  CHECK(salviaCfgLines(gen,"genesis").find("shaderMode=")!=
+        std::string::npos);
+  CHECK(coreOptLines(gen,"genesis").find("wide_columns=20")!=
+        std::string::npos);
+  std::string merged=mergeCfgLines("shaderMode=0\noutra=fica\n",
+                                   "shaderMode=5\nnova=1\n");
+  CHECK(merged.find("shaderMode=5")!=std::string::npos);
+  CHECK(merged.find("outra=fica")!=std::string::npos);
+  CHECK(merged.find("nova=1")!=std::string::npos);
+  CHECK(maskSecret("segredo123")=="********");
+  CHECK(raCfgLines("dono","tok",true).find("ra_token=tok")!=
+        std::string::npos);
+  // Plano de lancamento: autoboot grava via interface fake;
+  // launchdata nao grava autoboot (fallback sem patch)
+  struct FakeFiles : IStateFiles {
+    std::map<std::string,std::string> data;
+    bool readText(const std::string& p,std::string& out) override {
+      auto it=data.find(p); if(it==data.end()) return false;
+      out=it->second; return true; }
+    bool writeText(const std::string& p,
+                   const std::string& t) override {
+      data[p]=t; return true; }
+    bool exists(const std::string& p) override {
+      return data.count(p)>0; }
+    bool ensureDir(const std::string&) override { return true; }
+  };
+  Game sonic; sonic.name="Sonic"; sonic.systemId="genesis";
+  sonic.platform=Platform::Retro; sonic.path=ab.rom;
+  Config lc; lc.raUser="dono"; lc.raToken="tok-secreto";
+  RetroLaunchPlan plan=buildRetroLaunchPlan(lc,sonic,gen,ReturnMarker{});
+  CHECK(plan.useAutoboot&&plan.launchData==ab.rom);
+  FakeFiles fakeFiles;
+  CHECK(writeRetroLaunchPlan(fakeFiles,plan,"game:/retorno.txt"));
+  CHECK(fakeFiles.data.count("Hdd1:/Apps/Salvia360/autoboot.ini")==1);
+  CHECK(fakeFiles.data["Hdd1:/Apps/Salvia360/autoboot.ini"].find("retorno=")!=
+        std::string::npos);
+  CHECK(fakeFiles.data.count("game:/retorno.txt")==1);
+  CHECK(fakeFiles.data["Hdd1:/Apps/Salvia360/salvia.cfg"].find("ra_token=")!=
+        std::string::npos);
+  Config ld=lc; ld.retroAutoboot=false;
+  RetroLaunchPlan plan2=buildRetroLaunchPlan(ld,sonic,gen,ReturnMarker{});
+  FakeFiles fake2;
+  CHECK(!plan2.useAutoboot);
+  CHECK(writeRetroLaunchPlan(fake2,plan2,"game:/retorno.txt"));
+  CHECK(fake2.data.count("Hdd1:/Apps/Salvia360/autoboot.ini")==0);
+  // Modal Y: campos por sistema + ajuste ciclando
+  auto fieldsGen=retroModalFields("genesis",gen,badges);
+  bool hasCols=false,hasOver=false;
+  for(auto& f:fieldsGen){ hasCols|=f.id=="colunas";
+                          hasOver|=f.id=="overclock"; }
+  CHECK(hasCols&&!hasOver);
+  auto fieldsPs1=retroModalFields("ps1",ps1O,{});
+  hasOver=false; for(auto& f:fieldsPs1) hasOver|=f.id=="overclock";
+  CHECK(hasOver);
+  RetroGameOptions adj=defaultRetroOptions("snes");
+  ShaderMode before=adj.shader;
+  retroModalAdjust("snes",adj,"shader",1);
+  CHECK(adj.shader!=before);
+  retroModalAdjust("snes",adj,"ra",1);
+  CHECK(!adj.raEnabled);
+  // Config autoboot/atalhos/RA ida-e-volta
+  Config cc=parseConfig(
+    "retro_modo=launchdata\nretro_cores_pasta=Usb0:\\Cores\n"
+    "retro_runner_ps1=meu_ps1.xex\nretro_atalho_opcoes=back+y\n"
+    "ra_usuario=dono\n");
+  CHECK(!cc.retroAutoboot&&cc.retroCoresDir=="Usb0:\\Cores");
+  CHECK(cc.retroRunners["ps1"]=="meu_ps1.xex");
+  CHECK(cc.retroShortcutOptions=="back+y"&&cc.raUser=="dono");
+  Config cc2=parseConfig(serializeConfig(cc));
+  CHECK(cc2.retroAutoboot==cc.retroAutoboot);
+  CHECK(cc2.retroShortcutOptions=="back+y");
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("testes retro OK\n");
   return 0;

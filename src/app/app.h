@@ -8,6 +8,7 @@
 #include "ui/wallpaper.h"
 #include "paths/state.h"
 #include "system/system_ui.h"
+#include "retro/autoboot.h"
 #include <map>
 namespace metrone {
 class App {
@@ -23,6 +24,13 @@ class App {
   void drawLibrary(QuadBatcher& batch);
   void drawDebug(QuadBatcher& batch);
   void drawSplash(QuadBatcher& batch);
+  // Retro/Salvia: A grava autoboot.ini e lanca o runner; Y abre o
+  // Modal de melhorias do jogo em foco (docs/RETRO.md).
+  const Game* focusedGame() const;
+  RetroGameOptions optionsFor(const Game& g) const;
+  void saveRetroCache();
+  bool launchRetro(const Game& g);
+  void drawRetroModal(QuadBatcher& batch);
   float splashAlpha() const;
   IPlatform& platform_;
   Config config_;
@@ -37,5 +45,10 @@ class App {
   int fontTextureId_=-1;
   int frames_=0;  // splash proprio: primeiros ~72 frames (1,2 s)
   std::map<std::string,int> bannerTextureIds_;
+  RetroOptionsCache retroCache_;   // retro.cache (Modal Y)
+  bool retroModalOpen_=false;
+  int retroModalField_=0;
+  std::string retroModalRom_;
+  PadState prevPad_;               // borda p/ Y/A fora do navigate
 };
 } // namespace metrone

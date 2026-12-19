@@ -1,8 +1,10 @@
 # Metrone — dashboard Xbox 360
 
 Projeto **novo, do zero**, nome decidido pelo dono em 2026-12-16.
-Não usa nada do repositório antigo `darksoul698/Metro720`
-(visual rejeitado; `main` com ~14 mil linhas).
+Não usa código nem visual do repositório antigo `darksoul698/Metro720`
+(visual rejeitado; `main` com ~14 mil linhas). Ideias/arquitetura
+daquele projeto foram liberadas pelo dono em 2026-12-19 e estão
+avaliadas item a item em `docs/IDEIAS-METRO720.md`.
 
 Base visual: camada visual do Series360, reimplementada a partir de
 medidas/comportamento extraídos (estante estilo Xbox Series S/X,

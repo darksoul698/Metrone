@@ -1,111 +1,330 @@
-# Retrogames na biblioteca (libretro/RetroArch)
+# Retrogames na biblioteca: autoboot Salvia + Modal Y
 
 Cada ROM aparece como um jogo normal do Metrone — na estante, na
-grade configurável, nas coleções por sistema e na busca — e ao
-abrir, o Metrone chama o RetroArch com o core libretro do sistema.
-**Nenhuma ROM, core ou thumbnail acompanha o Metrone**: os arquivos
-são do dono, colocados nas pastas abaixo (FTP/USB).
+grade configurável, nas coleções por sistema e na busca. O desenho
+de lançamento é o do projeto antigo do dono (Metro720), incorporado
+em 2026-12-19, fundido com o stub .xex-por-ROM: **um contrato único,
+`autoboot.ini`, vale para a dash e para o jogo solto em qualquer
+dash**.
+
+Nenhuma ROM, core ou thumbnail acompanha o Metrone: os arquivos são
+do dono. Tradução é patch (IPS/BPS/UPS/PPF) referenciado e casado
+por CRC — nunca ROM baixada ou distribuída.
+
+## O contrato autoboot.ini
+
+Apertar **A** na capa retro no Metrone grava
+`game:/Cores/autoboot.ini` e dispara `xsdk_launch()` no runner do
+sistema. O stub por ROM (`tools/rom-stub`, gerado pelo PC ou pelo
+Salvia Config no console) faz **exatamente o mesmo** a partir do
+`rom.txt` ao lado dele — por isso o jogo abre solto de Aurora,
+Series360, XeXMenu ou Metrone, com nome/capa/descrição próprios
+(TitleID único, arte Series360/Aurora: `docs/SALVIA-XEX-POR-ROM.md`).
+
+```ini
+# Metrone autoboot: contrato dash/stub -> runner Salvia.
+versao=1
+rom=Usb0:\roms\genesis\Sonic.md
+sistema=genesis
+runner=game:/Cores/salvia_runner.xex
+retorno=Hdd1:\Apps\Metrone\default.xex
+atalho_opcoes=select+y
+atalho_sair=back+start
+shader=1
+proporcao=2
+colunas_wide=20
+overclock=100
+fastboot=0
+patch=game:/patches/sonic.ips
+patch_crc32=1234ABCD
+patch_idioma=pt-BR
+patch_modo=0
+controle=0
+msu1=0
+ra=1
+```
+
+Runner por sistema (configurável, `retro_runner_<sistema>`):
+`salvia_runner.xex` no geral, `swanstation.xex` no PS1,
+`Harissa64.xex` no N64 — todos em `retro_cores_pasta`
+(padrão `game:/Cores`, onde mora o `autoboot.ini`).
+
+### O que exige patch no core vs o que funciona hoje
+
+| | Sem patch (hoje) | Com patch curto no core |
+|---|---|---|
+| Abrir direto no jogo | **Sim**: launch data nativa do Salvia = caminho da ROM (o stub e a dash sempre mandam) | Sim, pelo `autoboot.ini` |
+| Shader/controle por jogo | Valem pelo `.cfg`/`.opt` que a dash grava antes do boot | Core lê do `autoboot.ini` e aplica |
+| Pular menu do Salvia | Já pula no lançamento direto | Pula sempre, mesmo sem launch data |
+| Sair (Back+Start) | Cai na **dash padrão do DashLaunch** | Devolve para o campo `retorno=` (dash de origem) em ~1,6 s |
+| Menu rápido no jogo | SELECT+Y (código público) | Atalho do campo `atalho_opcoes=` |
+
+Ou seja: **abrir solto em qualquer dash já funciona sem patch** —
+o `autoboot.ini` é gravado mesmo assim, pronto para o core
+patcheado, e `retro_modo=launchdata` desliga a gravação para quem
+não quer o arquivo. O que só o patch entrega é o retorno para a
+dash de origem e aplicar shader/controle vindos do arquivo.
+
+**Patch e licença:** o Salvia é AGPL-3.0. Um core patcheado
+distribuído em binário obriga publicar o fonte do fork. Os caminhos
+limpos são: propor o autoboot upstream ao Salvia (é o desenho
+preferido — todo mundo ganha), ou o dono compilar o patch para uso
+próprio. O Metrone não embute nem distribui código do Salvia; o
+diff conceitual abaixo é pseudocódigo nosso, para ele aplicar:
+
+```c
+// main() do runner/core, antes de abrir o menu (~15 linhas):
+if (ler_ini("game:\\Cores\\autoboot.ini", &ab) && existe(ab.rom)) {
+    aplicar_shader(ab.shader);
+    aplicar_controle(ab.controle);
+    aplicar_patch_se_crc_confere(ab.patch, ab.patch_crc32);
+    carregar_jogo(ab.rom);            // tela cheia, sem menu
+    ao_sair_back_start: lancar(ab.retorno);
+} else {
+    menu_normal_do_salvia();          // sem autoboot, nada muda
+}
+```
+
+Apagar o `autoboot.ini` volta o runner ao comportamento normal —
+o contrato é opt-in por arquivo, nunca uma trava.
+
+### Divergência de atalho: SELECT+Y vs Back+Y
+
+A pesquisa no código público do Salvia achou **SELECT+Y** abrindo o
+overlay de opções (SELECT+START sai para a seleção). O desenho do
+projeto antigo do dono usa **Back+Y** para o menu rápido e
+**Back+Start** para sair devolvendo à dash. Não afirmamos um dos
+dois errado: pode ser build/patch dele, remapeamento ou memória de
+outro frontend. Por isso o atalho é **configurável**
+(`retro_atalho_opcoes=`, `retro_atalho_sair=` no `config.ini`,
+campos `atalho_opcoes=`/`atalho_sair=` no `autoboot.ini`/`rom.txt`),
+padrão `select+y`/`back+start`, e o core patcheado honra o campo.
+
+## Modal Y: melhorias antes de iniciar
+
+**Y** na capa retro abre o Modal de Detalhes/Melhorias no Metrone.
+As escolhas gravam no `retro.cache` da dash (opções por ROM) e são
+espelhadas nos arquivos do Salvia antes do boot (`salvia.cfg`:
+`shaderMode`, proporção, perfil de controle, conquistas; `<jogo>.opt`:
+opções do core). No stub solto, as mesmas opções vão pré-gravadas
+no `rom.txt` pelo gerador — o Modal é a tela, o contrato é o mesmo.
+
+- **Estilo visual / shaders**: Pixel Puro, Integer Scaling,
+  Upscale HD (5xBR, xBR, HQ2x–4x), TV de tubo/portátil
+  (CRT-Lottes, CRT-EasyMode, Scanlines, LCD3x). Portátil nasce
+  LCD3x, arcade CRT, PS1/N64 upscale.
+- **Proporção e widescreen 16:9 real**: 4:3 original vs 16:9.
+  Mega Drive (Genesis Plus GX Wide): colunas extras ajustáveis por
+  jogo. PS1/N64: hack 16:9 3D, overclock de CPU e fast boot.
+  Campo que não se aplica ao sistema nem aparece — e é clampado
+  na serialização, nunca vaza para outro sistema.
+- **Traduções PT-BR e patches** (.ips/.bps/.ups/.ppf): selo
+  `[PT-BR Disponível]` só quando o CRC32 da ROM confere com o CRC
+  da base do patch (anti-tela-preta; sem CRC, sem selo e sem
+  aplicar no escuro). Modo automático, softpatch em RAM onde o
+  core suporta (FBNeo: IPS em runtime, sem alterar a ROM) ou
+  aplicador embutido na dash (zlib) gerando cópia local da ROM do
+  dono com aprovação — original intacto. **Limite honesto:** o
+  aplicador em C na dash ainda não foi implementado; hoje o patch
+  é referenciado no `autoboot.ini`/`.opt` e quem aplica é o core.
+- **Perfis de controle e pistola**: padrão, GunCon, Zapper,
+  Super Scope, Light Phaser, mouse USB (`hidmouse.xex`, plugin
+  DashLaunch + kernel 17559 — precisa estar no `launch.ini`).
+- **MSU-1 (SNES)**: `.msu` + `.pcm` ao lado da ROM são detectados
+  no scanner, ganham selo `[MSU-1]` na capa e os arquivos
+  auxiliares (`.msu/.pcm/.ips/.bps/.ups/.ppf/.opt`) somem da
+  biblioteca — não são jogos.
+- **RetroAchievements, login único**: usuário/token configurados
+  uma vez no `config.ini` da dash (`ra_usuario=`, `ra_token=`) e
+  injetados no `salvia.cfg` antes do boot; por jogo, liga/desliga
+  no Modal. **Aviso:** o token mora em texto no `config.ini` do
+  console (como moraria no `salvia.cfg`) — nunca vai para log
+  (só mascarado `********`), repo ou pacote; prefira token
+  revogável a senha da conta.
+
+Durante a partida, o atalho de opções continua abrindo o menu
+rápido do Salvia (options, cheats, troca de disco) — o Modal Y é
+para não precisar dele antes de jogar.
+
+## Gerar executáveis: PC ou dentro do próprio config
+
+O mesmo jogo solto pode nascer em dois lugares, mesmo formato:
+
+- **No PC** (`tools/gerar_rom_xex.py`): varre `roms/<sistema>/`,
+  gera `Retro/<Sistema>/<Nome do Jogo>/default.xex` (stub com
+  TitleID remendado) + `rom.txt` com runner/retorno/melhorias, e
+  com `--series360` capa/fundo `.bin`, coleções e descrição
+  Aurora. Idempotente, `--dry-run`, nenhuma ROM copiada.
+- **No console** (Salvia Config, `tools/salvia-config`): ação
+  **X — Gerar executáveis** sobre a fila aprovada (Y aprova item a
+  item; sem aprovação, gera o focado). Identidade vem da fila
+  gerada no PC com identificação pelo conteúdo/CRC
+  (`biblioteca.txt` v2: sistema, nome, arquivo, CRC). Cria a mesma
+  pasta `Retro/<Sistema>/<Nome>/`, copia o stub template ao lado
+  (`rom-stub.xex`, configurável em `salvia-config.ini`), remenda o
+  TitleID **no console** (FNV igual ao PC, tabela `titleids.txt`
+  anti-colisão, digest SHA-1 recalculado) e grava o `rom.txt`.
+  Idempotente: não sobrescreve `rom.txt` editado nem
+  `default.xex` existente.
+
+Limites da geração no console: escrever em Hdd/Usb depende dos
+caminhos em `salvia-config.ini` (`retro_console=`, `roms_console=`,
+`cores_console=`, `retorno=`); capa/descrição Series360/Aurora
+ainda são geradas no PC (arte DXT1 e descrição são pesadas para o
+360 nesta fase) — roadmap: gerar capa procedural no console e
+descrição via Lua do Aurora a partir da fila. Teste: gerar 1 jogo
+pelo X, abrir solto pelo Aurora/Series360, conferir nome/capa e
+abertura direta; gerar de novo e conferir que nada foi sobrescrito.
 
 ## Estrutura no console
 
-Base configurável (`retro_pasta_base`, padrão `game:/retro`):
-
 ```
-game:/retro/
-  retroarch.xex            (retro_retroarch; build 360 do RetroArch)
-  retroarch.cfg            (opcional, passado com --config)
-  roms/
-    nes/  snes/  genesis/  sms/  gb/  gba/
-    pce/  neogeo/  arcade/  ps1/  n64/
-  cores/
-    fceumm_libretro.xex  snes9x_libretro.xex  ...
-  thumbnails/              (convencao libretro-thumbnails)
-    Nintendo - Super Nintendo Entertainment System/
-      Named_Boxarts/Super Mario World (USA).png
-      Named_Snaps/...      (fundo/screenshot, opcional)
-      Named_Titles/...     (tela de titulo, opcional)
+game:/Cores/
+  salvia_runner.xex  swanstation.xex  Harissa64.xex
+  autoboot.ini            (gravado a cada lançamento)
+  salvia.cfg              (espelho shader/controle/RA)
+game:/retro.cache         (opções do Modal Y por ROM)
+game:/retorno.txt         (tela/fileira/foco p/ restaurar)
+game:/retro/              (retro_pasta_base)
+  roms/<sistema>/  thumbnails/ (libretro-thumbnails)
+Usb0:\Retro\<Sistema>\<Nome do Jogo>\
+  default.xex  rom.txt    (jogo solto, qualquer dash)
 ```
 
-O scanner varre `roms/<sistema>/` (um nível de subpasta), ignora
-lixo (`.txt`, `.png`, `.srm`, BIOS `[BIOS]...`), deduplica
-`.cue`+`.bin` do mesmo jogo e ordena por nome. O título sai limpo
-do nome do arquivo: `Super Mario World (USA) [!].sfc` vira
-"Super Mario World" (`(Disc 1)` é mantido). A pasta decide o
-sistema — `.zip`/`.bin` sozinhos são ambíguos.
-
-## Sistemas e cores padrão
-
-| id | sistema | core padrão | extensões |
-|---|---|---|---|
-| nes | NES | fceumm | nes zip 7z |
-| snes | Super Nintendo | snes9x | sfc smc zip 7z |
-| genesis | Mega Drive | genesis_plus_gx | md gen smd bin zip 7z |
-| sms | Master System | genesis_plus_gx | sms gg zip 7z |
-| gb | Game Boy / Color | gambatte | gb gbc zip 7z |
-| gba | Game Boy Advance | mgba | gba zip 7z |
-| pce | PC Engine | mednafen_pce_fast | pce zip 7z |
-| neogeo | Neo Geo | fbneo | zip 7z |
-| arcade | Arcade | fbneo | zip 7z |
-| ps1 | PlayStation | pcsx_rearmed | cue chd pbp iso m3u bin |
-| n64 | Nintendo 64 | mupen64plus_next | n64 z64 v64 zip 7z |
-
-Core é arquivo `cores/<nome>_libretro.xex`, trocável por sistema:
-`retro_core_snes=snes9x2005_libretro.xex` (ou caminho completo).
-**Limite honesto:** o RetroArch do Xbox 360 é build antiga; nem
-todo core da tabela existe para 360, e PS1/N64 são pesados para o
-hardware. A tabela é o ponto de partida usual do libretro — quais
-cores realmente rodam só valida no console, um por um. Core que
-não existir não derruba a dash: o lançamento falha e volta.
-
-## Capas e fundos (assets libretro)
-
-Capa/fundo vêm do cache local em `thumbnails/` na convenção
-libretro-thumbnails: `Named_Boxarts/<nome da ROM>.png` (nome
-original do arquivo, com região), `Named_Snaps/` para fundo.
-Sem capa, o bloco usa fallback procedural: cor do sistema +
-inicial do título, com a faixa lateral de `assets/faixas/`
-(variante homebrew). **Nada é baixado sozinho**:
-`retro_baixar_capas=0` é o padrão; ligar é decisão do dono, e o
-download em si ainda não está implementado (só a chave).
-
-## Lançamento e retorno
-
-Comando montado (`buildRetroCommand`, testado):
-
-```
-game:/retro/retroarch.xex -L game:/retro/cores/snes9x_libretro.xex \
-  [--config game:/retro/retroarch.cfg] "game:/retro/roms/snes/....sfc"
-```
-
-**Incerteza central — `TODO(xsdk)`:** passar argumento ao lançar
-um `.xex` no 360 não é confirmado. `XLaunchNewImage`/launch data
-não tem argv padrão documentado, e o xsdk ainda não foi compilado
-aqui. Rotas a validar no console, nesta ordem:
-
-1. **Launch data**: gravar o comando na launch data do título e
-   lançar o RetroArch; só funciona se a build 360 dele ler isso.
-2. **Arquivo de comando/autoboot**: escrever um arquivo que o
-   RetroArch 360 leia na abertura (config com `libretro_path` +
-   conteúdo, ou playlist/autoboot se a build suportar) e lançar o
-   `.xex` puro. É a rota mais provável de funcionar sem argv.
-3. **Core como título**: alguns cores 360 são `.xex` próprios;
-   lançar o core direto com a ROM em arquivo de comando ao lado.
-
-Antes de sair, o Metrone grava o marcador de retorno
-(`game:/retorno.txt`: tela/fileira/foco/sistema, mesmo espírito do
-estágio XAM); ao voltar (sair do RetroArch cai no DashLaunch, que
-aponta para o Metrone), a tela é restaurada onde estava.
+O scanner varre `roms/<sistema>/`, ignora lixo/BIOS/auxiliares,
+deduplica `.cue`+`.bin`, detecta MSU-1 e ordena por nome. A pasta
+decide o sistema. Capa/fundo do cache libretro-thumbnails; sem
+capa, fallback procedural com faixa lateral. Nada é baixado
+sozinho (`retro_baixar_capas=0` padrão).
 
 ## Config (`config.ini`)
 
 ```
 retro_ativado=1
 retro_pasta_base=game:/retro
-retro_retroarch=game:/retro/retroarch.xex
-retro_baixar_capas=0
-retro_core_snes=snes9x2005_libretro.xex
+retro_modo=autoboot
+retro_cores_pasta=game:/Cores
+retro_runner=salvia_runner.xex
+retro_runner_ps1=swanstation.xex
+retro_runner_n64=Harissa64.xex
+retro_retorno=game:/default.xex
+retro_salvia_cfg=game:/Cores/salvia.cfg
+retro_atalho_opcoes=select+y
+retro_atalho_sair=back+start
+ra_usuario=
+ra_token=
 ```
 
-Coleções automáticas na home: fileira "Retrogames" com tudo e uma
-por sistema com ROM (`collection:retro`, `collection:retro:snes`),
-usáveis em qualquer fileira/grade configurável.
+Coleções automáticas: fileira "Retrogames" e uma por sistema com
+ROM (`collection:retro`, `collection:retro:snes`).
+
+## Pasta com default.xex vs contêiner Content (STFS/GOD)
+
+Caminho apontado pelo dono: empacotar o stub também como contêiner
+na árvore `Content/0000000000000000/<TitleID>/<tipo>/`, onde o Xbox
+guarda os arquivos data/bin dele. Pesquisa e veredito:
+
+### A árvore Content e os tipos
+
+`Content/0000000000000000/` é a área pública de downloads;
+dentro, uma pasta por TitleID e uma subpasta por tipo de conteúdo
+(o nome da subpasta é o tipo em 8 dígitos hex):
+
+| Subpasta | Tipo | O que é |
+|---|---|---|
+| `00007000` | Games on Demand (0x7000) | jogo 360 completo, SVOD |
+| `00005000` | Xbox Original (0x5000) | jogo do Xbox clássico, SVOD |
+| `000D0000` | Arcade (0xD0000) | XBLA, pacote STFS único |
+| `000B0000` | Title Update | atualização de título |
+| `00000002` | DLC / Indie | conteúdo adicional, STFS |
+| `00000001` | Save | save de perfil, STFS (CON) |
+
+Fora dessa árvore, GOD/XBLA continuam abrindo em dash customizada
+(Aurora varre onde mandar); **só a dash original (NXE) exige a
+árvore certa** para listar o título na biblioteca dela.
+
+### GOD (SVOD) é imagem de disco — ferramenta errada para stub
+
+GOD não é um zip do jogo: é um pacote SVOD (Secure Virtual
+Optical Disc), parente do STFS dividido em partes para caber nos
+limites do FATX. No disco são duas peças inseparáveis: o arquivo
+de header (CON/LIVE: tipo, TitleID, MediaID, título UTF-16BE,
+ícone PNG, hash raiz) e a pasta `<nome>.data/` com `Data0000`,
+`Data0001`... — blocos de dados com tabelas de hash SHA-1
+intercaladas formando uma árvore de Merkle. Dentro, o conteúdo é
+um **filesystem de disco (GDF)**, não uma pasta solta: para o stub
+virar GOD seria preciso montar uma imagem de disco mínima com
+`default.xex` dentro, gerar hash tree e header — trabalho de
+iso2god (que converte ISO de jogo 360, não pasta homebrew), com
+overhead e fragilidade desproporcionais para um stub de 413 KB.
+E `rom.txt`/opções dentro do contêiner seriam somente-leitura na
+prática: editar opção = reempacotar. **GOD: descartado para ROM.**
+
+### STFS arcade/atalho é o contêiner certo
+
+O pacote STFS de arquivo único (tipo arcade `000D0000`) é um
+filesystem transacional com header XContent: magic CON/LIVE/PIRS,
+licenças, hash do header, metadados com **nome e descrição de
+exibição em vários idiomas embutidos**, publisher, título e duas
+miniaturas PNG (ícone do pacote e do título, ~64×64). Dentro vão
+arquivos de verdade (`default.xex`, e poderia ir `rom.txt`).
+É o formato do XBLA — e o do atalho estilo Shortcut360/QuickBoot,
+que cria um contêiner LIVE mínimo apontando para um `.xex` fora
+dele, só para o título aparecer e abrir na dash original.
+
+Assinatura: LIVE/PIRS são assinados com chave da Microsoft (não
+temos); CON é assinado pelo console. Em console destravado
+(RGH/JTAG + DashLaunch), pacote com licença desbloqueada e hash
+recalculado abre — é assim que iso2god/Shortcut360 funcionam; em
+console travado, nada disso roda, igual ao stub solto. Escrever
+STFS do zero é viável (header + tabela de arquivos + blocos de
+0x1000 com hash tree, especificação pública do Free60), mas é um
+formato a mais para manter e validar; reaproveitar ferramenta de
+terceiros exige conferir a licença dela antes (não embutir binário
+alheio no gerador).
+
+### Como cada dash enxerga
+
+| Dash | Pasta `default.xex` | STFS arcade/atalho | GOD |
+|---|---|---|---|
+| NXE (original) | não lista | **lista e abre** (nome/ícone do header) | lista e abre |
+| Aurora | lista (scan path) | lista | lista |
+| Series360 | lista (pastas de jogos) | lista pelo TitleID | lista |
+| Metrone | lista (nós controlamos) | lista pelo TitleID | lista |
+| XeXMenu | abre arquivo | não é o forte dele | idem |
+
+### Veredito
+
+**Pasta com `default.xex` continua sendo a forma principal** —
+editável, idempotente, `rom.txt` ao lado, capa/descrição pelos
+caches das dashes, geração no PC e no console já prontas. O
+contêiner só compra uma coisa: **aparecer na dash original**.
+Se isso importar, o gerador/config emite **os dois**: a pasta como
+fonte da verdade e um atalho STFS arcade opcional em
+`Content/0000000000000000/<TitleID>/000D0000/` apontando para o
+stub da pasta (nome/descrição/ícone no header), sem duplicar
+lógica. `rom.txt`, `autoboot.ini` e opções moram **fora** do
+contêiner, nos caminhos fixos de sempre — contêiner é vitrine,
+não lugar de config editável. GOD fica fora: custo de imagem de
+disco para ganhar o mesmo que o atalho STFS entrega.
+
+Roadmap: escritor STFS mínimo nosso (header XContent + 1 arquivo
+de atalho, hash recalculado) como `--content` no gerador e ação
+no Salvia Config, validado com 1 jogo na NXE antes de gerar a
+biblioteca. Fontes: ConsoleMods (Playing Game Backups,
+Shortcut360), Free60 STFS, iso2god (formato GOD/SVOD).
+
+## Estado e limites honestos
+
+- Implementado e testado (portável): modelo de opções do Modal Y,
+  serialização `autoboot.ini`/`retro.cache`, escrita `.cfg`/`.opt`
+  atrás de interface, plano de lançamento autoboot vs launch data,
+  runner por sistema, selos PT-BR/MSU-1, stub gravando o mesmo
+  `autoboot.ini`, geração de executáveis no Salvia Config.
+- Só prova no console: runner real lendo `autoboot.ini` (exige o
+  patch), retorno em ~1,6 s, chaves exatas do `salvia.cfg`/`.opt`
+  dele (`shaderMode` é a citada pelo dono; conferir as demais),
+  escrita em Hdd/Usb pelo Salvia Config, TitleID remendado no
+  console aceito pelas dashes.
+- Não implementado: aplicador de patch em C na dash, capa/
+  descrição geradas no console, rede (BearSSL, fase do OTA).

@@ -36,4 +36,12 @@ std::string coverInitial(const std::string& name){
   }
   return "?";
 }
+Platform platformForContentType(std::uint32_t titleId,
+                                std::uint32_t contentType){
+  if(contentType==0x000D0000u||(titleId>>16)==0x5841)
+    return Platform::Xbla;
+  if(contentType==0x00005000u) return Platform::XboxOriginal;
+  if(contentType==0x00000002u) return Platform::Indie;
+  return Platform::Xbox360;
+}
 } // namespace metrone

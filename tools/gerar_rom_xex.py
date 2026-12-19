@@ -13,10 +13,15 @@ ao regenerar. O stub e remendado no execution info do XEX2
 (optional header 0x00040006, title_id em +12) com header digest
 SHA-1 recalculado (security info +0x164), como o elf2xex do xsdk.
 
-Opcoes por jogo (IPS/som/filtro/core options) moram nos arquivos do
-proprio Salvia (<jogo>.opt ao lado da ROM, config/core_<core>.opt,
-salvia.cfg); o rom.txt so registra metadados (ips=, som=, filtro=,
-opcoes=) para o Metrone mostrar/editar depois. Nada e baixado.
+Contrato unico autoboot (docs/RETRO.md): o stub grava o mesmo
+autoboot.ini que o Metrone grava ao apertar A -- ROM, shader,
+controle, retorno -- e lanca o runner. Assim o jogo abre solto de
+qualquer dash (Aurora, Series360, XeXMenu, Metrone) com as
+melhorias do Modal Y pre-gravadas neste rom.txt (shader=, controle=,
+patch=...), espelhadas tambem no <jogo>.opt/salvia.cfg do Salvia.
+Sem patch no core, vale a launch data nativa (so o caminho da ROM)
+e o retorno cai na dash padrao do DashLaunch; com patch, o core le
+o autoboot.ini e devolve p/ o campo retorno=. Nada e baixado.
 """
 import argparse, hashlib, json, re, struct, sys
 from pathlib import Path
@@ -122,6 +127,7 @@ def plan(roms: Path, core_map: dict):
         if system not in SYSTEMS:
             continue
         display, core, exts = SYSTEMS[system]
+        core_override = system in core_map
         core = core_map.get(system, core)
         seen = set()
         for rom in sorted(sys_dir.iterdir()):
@@ -132,27 +138,63 @@ def plan(roms: Path, core_map: dict):
                 continue
             seen.add(clean.lower())
             games.append(dict(system=system, display=display, core=core,
+                              core_override=core_override,
                               rom_file=rom, clean=clean))
     return games
 
 
-def rom_txt(game, title_id, console_roms, console_salvia):
+# Padrao de shader por sistema (mesma tabela do Modal Y no Metrone):
+# 0 Pixel Puro, 1 Integer, 2 5xBR, 3 xBR, 4 HQ, 5 CRT-Lottes,
+# 6 CRT-EasyMode, 7 Scanlines, 8 LCD3x.
+DEFAULT_SHADER = {"gb": 8, "gba": 8, "arcade": 6, "fbneo": 6,
+                  "psx": 2, "ps1": 2, "n64": 2}
+# Runner por sistema no desenho autoboot; --core-map sobrescreve.
+DEFAULT_RUNNER = {"psx": "swanstation.xex", "ps1": "swanstation.xex",
+                  "n64": "Harissa64.xex"}
+
+
+def rom_txt(game, title_id, console_roms, console_salvia,
+            console_cores=r"Hdd1:\Apps\Salvia360", retorno=r"game:\default.xex",
+            modo="autoboot"):
     rom_console = console_roms.rstrip("\\/") + "\\" + game["system"] + \
         "\\" + game["rom_file"].name
-    core_console = console_salvia.rstrip("\\/") + "\\" + game["core"]
+    # Caminho jogavel hoje: runner = .xex do core dentro da pasta
+    # do Salvia do dono (Hdd1:\\Apps\\Salvia360\\Snes9x.xex etc.);
+    # autoboot.ini nasce ao lado dele. Runner separado
+    # (salvia_runner/swanstation/Harissa64) entra via --core-map.
+    runner_name = game["core"]
+    if game.get("core_override"):
+        runner_console = console_salvia.rstrip("\\/") + "\\" + game["core"]
+    else:
+        runner_console = console_cores.rstrip("\\/") + "\\" + runner_name
+    shader = DEFAULT_SHADER.get(game["system"], 1)
     return (
         "# Gerado por tools/gerar_rom_xex.py -- editavel a mao.\n"
-        "# ips/som/filtro/opcoes sao metadados p/ o Metrone; quem aplica\n"
-        "# e o Salvia (<jogo>.opt ao lado da ROM, salvia.cfg, core options).\n"
+        "# O stub grava autoboot.ini (ao lado do runner) com estes\n"
+        "# campos e lanca o runner: abre solto de qualquer dash.\n"
+        "# Sem patch no core vale a launch data (so a ROM) e o retorno\n"
+        "# cai na dash padrao; com patch, retorno= e honrado.\n"
         f"nome={game['clean']}\n"
         f"sistema={game['system']}\n"
-        f"core={core_console}\n"
+        f"runner={runner_console}\n"
         f"rom={rom_console}\n"
         f"titleid={title_id:08X}\n"
-        "ips=\n"
-        "som=\n"
-        "filtro=\n"
-        "opcoes=\n"
+        f"modo={modo}\n"
+        f"retorno={retorno}\n"
+        f"shader={shader}\n"
+        "proporcao=0\n"
+        "colunas_wide=0\n"
+        "overclock=100\n"
+        "fastboot=0\n"
+        "patch=\n"
+        "patch_crc32=\n"
+        "patch_idioma=pt-BR\n"
+        "patch_modo=0\n"
+        "controle=0\n"
+        "msu1=0\n"
+        "ra=1\n"
+        "atalho_opcoes=select+y\n"
+        "atalho_sair=back+start\n"
     )
 
 
@@ -328,9 +370,16 @@ def main(argv=None):
     ap.add_argument("--stub", required=True, help="rom-stub.xex compilado")
     ap.add_argument("--console-roms", default=r"Usb0:\roms",
                     help=r"caminho das ROMs no console (ex. Usb0:\roms)")
-    ap.add_argument("--console-salvia", default=r"Usb0:\Salvia",
+    ap.add_argument("--console-salvia", default=r"Hdd1:\Apps\Salvia360",
                     help=r"pasta do Salvia no console (ex. Usb0:\Salvia)")
     ap.add_argument("--core-map", help='JSON {"sistema": "Core.xex"}')
+    ap.add_argument("--console-cores", default=r"Hdd1:\Apps\Salvia360",
+                    help=r"pasta do Salvia no console (autoboot.ini ao lado do core)")
+    ap.add_argument("--retorno", default=r"game:\default.xex",
+                    help="dash de origem p/ o campo retorno= do autoboot")
+    ap.add_argument("--modo", choices=("autoboot", "launchdata"),
+                    default="autoboot",
+                    help="autoboot grava autoboot.ini; launchdata so ROM")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--series360", action="store_true",
                     help="gera pacote Series360 (capas/fundos .bin + colecoes)")
@@ -366,7 +415,8 @@ def main(argv=None):
         target = dest / "default.xex"
         if not target.exists() or target.read_bytes() != xex:
             target.write_bytes(xex)
-        txt = rom_txt(game, tid, args.console_roms, args.console_salvia)
+        txt = rom_txt(game, tid, args.console_roms, args.console_salvia,
+                      args.console_cores, args.retorno, args.modo)
         txt_path = dest / "rom.txt"
         # Nao sobrescreve rom.txt editado a mao (ips/som/opcoes do dono).
         if not txt_path.exists():

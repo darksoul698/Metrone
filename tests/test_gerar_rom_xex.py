@@ -66,13 +66,34 @@ class TestGenerator(unittest.TestCase):
         self.assertIn("titleid=4D54", txt)
         self.assertIn(r"rom=Usb0:\roms\snes\Jogo Teste (USA).sfc", txt)
         tid = read_title_id((dest / "default.xex").read_bytes())
-        (dest / "rom.txt").write_text(txt.replace("ips=", "ips=traducao"))
+        (dest / "rom.txt").write_text(txt.replace("patch=", "patch=traducao.ips"))
         self.assertEqual(self.run_gen(self.tmp).returncode, 0)
-        self.assertIn("ips=traducao", (dest / "rom.txt").read_text())
+        self.assertIn("patch=traducao.ips", (dest / "rom.txt").read_text())
         self.assertEqual(tid, read_title_id((dest / "default.xex").read_bytes()))
         table = json.loads((self.tmp / "Retro/titleids.json").read_text())
         self.assertEqual(list(table.values()), [f"{tid:08X}"])
 
+
+    def test_rom_txt_contrato_autoboot(self):
+        # Stub abre solto de qualquer dash: rom.txt carrega runner,
+        # retorno e melhorias do Modal Y pre-gravadas.
+        import gerar_rom_xex as g
+        game = dict(system="psx", clean="Jogo PS1",
+                    rom_file=Path("Jogo PS1.cue"), core="PCSXReARMed.xex",
+                    core_override=False)
+        txt = g.rom_txt(game, 0x4D541234, r"Usb0:\roms", r"Usb0:\Salvia",
+                        r"Hdd1:\Apps\Salvia360", r"Hdd1:\Apps\Series360\default.xex")
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\PCSXReARMed.xex", txt)
+        self.assertIn(r"retorno=Hdd1:\Apps\Series360\default.xex", txt)
+        self.assertIn("modo=autoboot", txt)
+        self.assertIn("shader=2", txt)  # PS1: upscale
+        self.assertIn("atalho_opcoes=select+y", txt)
+        game["system"] = "n64"; game["core"] = "Mupen64Plus.xex"; game["rom_file"] = Path("Jogo.z64")
+        txt = g.rom_txt(game, 0x4D541235, r"Usb0:\roms", r"Usb0:\Salvia")
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\Mupen64Plus.xex", txt)
+        game["system"] = "snes"; game["core"] = "Snes9x.xex"; game["rom_file"] = Path("Jogo.sfc")
+        txt = g.rom_txt(game, 0x4D541236, r"Usb0:\roms", r"Usb0:\Salvia")
+        self.assertIn(r"runner=Hdd1:\Apps\Salvia360\Snes9x.xex", txt)
 
 if __name__ == "__main__":
     unittest.main()

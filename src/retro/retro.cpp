@@ -1,4 +1,5 @@
 #include "retro/retro.h"
+#include "retro/autoboot.h"
 #include <algorithm>
 #include <cctype>
 #include <set>
@@ -68,7 +69,8 @@ static bool isJunk(const std::string& name){
   if(n.empty()||n[0]=='.') return true;
   if(n.find("[bios]")!=std::string::npos) return true;
   static const char* junk[]={"txt","png","jpg","jpeg","srm","state",
-    "cfg","ini","log","nfo","dat","xml","sav","mem","mcr"};
+    "cfg","ini","log","nfo","dat","xml","sav","mem","mcr",
+    "msu","pcm","ips","bps","ups","ppf","opt","cht"};  // auxiliares
   std::string e=fileExtension(name);
   for(const char* j:junk) if(e==j) return true;
   return false;
@@ -108,6 +110,7 @@ static void scanDir(const Config& cfg,const RetroSystem& sys,
     g.hasBackground=exists&&exists(g.backgroundPath);
     if(!g.hasCover) g.coverPath.clear();
     if(!g.hasBackground) g.backgroundPath.clear();
+    if(sys.id=="snes") g.msu1=detectMsu1(path,exists);
     out.push_back(g);
   }
 }

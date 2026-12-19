@@ -455,3 +455,30 @@ pede paciência ou otimização futura.
 Só prova no console: capa/fundo .bin aceitos no cache dele,
 coleção aparecendo, descrição via Aurora visível no Series360 e
 a forma `T<TitleID>` de nomes/faixas.
+
+
+## 12. Fusão autoboot + geração no console + contêiner Content
+
+Atualização de 2026-12-19, com a solução do projeto antigo do dono
+(Metro720) incorporada — detalhe completo em `docs/RETRO.md`:
+
+- **Contrato único `autoboot.ini`**: o stub deste doc passou a
+  gravar o mesmo `autoboot.ini` que o Metrone grava ao apertar A
+  (ROM, shader, controle, `retorno=`, atalhos), a partir das
+  melhorias pré-gravadas no `rom.txt`, e lança o runner
+  (`salvia_runner.xex`/`swanstation.xex`/`Harissa64.xex`).
+  **Abrir solto em qualquer dash já funciona sem patch**, pela
+  launch data nativa; o patch curto no core é o que honra
+  shader/controle do arquivo e devolve para a dash de origem.
+  O gerador emite `runner=`/`retorno=`/`modo=`/opções do Modal Y;
+  `core=` antigo continua aceito pelo stub.
+- **Geração dentro do próprio config**: o Salvia Config ganhou a
+  ação X "Gerar executáveis" — fila aprovada vira
+  `Retro/<Sistema>/<Nome>/default.xex` + `rom.txt` no console,
+  TitleID remendado lá mesmo. PC e console geram o mesmo formato.
+- **Contêiner Content/GOD**: pesquisado e comparado em
+  `docs/RETRO.md`. GOD (SVOD, imagem de disco) é ferramenta
+  errada para stub; o contêiner que compra a dash original é o
+  atalho STFS arcade (`000D0000`) apontando para a pasta, como
+  emissão opcional futura (`--content`), com `rom.txt`/opções
+  fora do contêiner. Pasta continua sendo a forma principal.

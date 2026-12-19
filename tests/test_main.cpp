@@ -14,6 +14,8 @@
 #include "ui/cover.h"
 #include "ui/screens.h"
 #include "render/text.h"
+#include "render/texture_slots.h"
+#include "data/aurora_import.h"
 #include <set>
 using namespace metrone;
 static int failures=0;
@@ -202,6 +204,50 @@ int main(){
     for(int i=0;i<40;i++) if(navigate(n3,a,rows,12).launch) launches++;
     CHECK(launches==1);
   }
+
+  // Ideias Metro720: slots fixos de textura, sem free na navegacao
+  TextureSlots slots(2);
+  bool up=false;
+  int bg=slots.acquire(TextureSlotKind::Background,"jogo1",up);
+  CHECK(bg==0&&up);
+  int bg2=slots.acquire(TextureSlotKind::Background,"jogo1",up);
+  CHECK(bg2==bg&&!up);  // mesmo dono: reusa, sem upload
+  int bg3=slots.acquire(TextureSlotKind::Background,"jogo2",up);
+  CHECK(bg3==bg&&up);   // troca conteudo no mesmo slot fisico
+  int slot1=slots.acquire(TextureSlotKind::Cover,"a",up);
+  int slot2=slots.acquire(TextureSlotKind::Cover,"b",up);
+  int slot3=slots.acquire(TextureSlotKind::Cover,"c",up);
+  CHECK(slot1!=slot2&&(slot3==slot1||slot3==slot2));  // LRU recicla, nunca libera
+  CHECK(slots.slot(bg).width==1280&&slots.slot(1).width==448);
+  LatestRequest worker;
+  worker.request("jogo1"); worker.request("jogo2");
+  worker.request("jogo3");
+  std::string taken;
+  CHECK(worker.take(taken)&&taken=="jogo3");  // so o ultimo vale
+  CHECK(worker.dropped()==2&&!worker.pending());
+  // Importacao Aurora p/ cache local (nunca ao vivo na rolagem)
+  CHECK(auroraGameDataRoots().size()==5);
+  CHECK(auroraAssetPath("Hdd1:/Aurora/Data/GameData",0x4D5307E6,0x12,
+        false)=="Hdd1:/Aurora/Data/GameData/4D5307E6_00000012/"
+                "GC4D5307E6.asset");
+  auto cachePaths=auroraCachePaths("capas","fundos",0x4D5307E6);
+  CHECK(cachePaths.cover=="capas/4D5307E6.bin");
+  CHECK(cachePaths.coverBig=="capas/4D5307E6_big.bin");
+  CHECK(cachePaths.background=="fundos/4D5307E6.bin");
+  CHECK(isXboxLivePlaceholder(0x80ae)&&!isXboxLivePlaceholder(12345));
+  CHECK(isOpenCover(900,600)&&!isOpenCover(424,600));
+  CHECK(pickCoverSource(false,true,true,true)==CoverSource::Aurora);
+  CHECK(pickCoverSource(true,true,true,true)==CoverSource::Custom);
+  auto plan=auroraImportPlan({{1,0,true,true},{2,0,true,true}},
+                             {1},{1,2});
+  CHECK(plan.size()==1&&plan[0].titleId==2&&plan[0].needCover);
+  // Faixa pela categoria real do titulo
+  CHECK(platformForContentType(0x584108A7,0)==Platform::Xbla);
+  CHECK(platformForContentType(0x4D5307E6,0x000D0000)==Platform::Xbla);
+  CHECK(platformForContentType(0x4D5307E6,0x00005000)==
+        Platform::XboxOriginal);
+  CHECK(platformForContentType(0x4D5307E6,0x00007000)==
+        Platform::Xbox360);
   if(failures){ std::printf("%d teste(s) falharam\n",failures); return 1; }
   std::printf("todos os testes passaram\n");
   return 0;

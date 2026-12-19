@@ -32,6 +32,24 @@ struct Config {
   std::string retroArch="game:/retro/retroarch.xex";
   bool retroDownloadCovers=false;  // nunca baixar capa sem o dono ligar
   std::map<std::string,std::string> retroCores;  // retro_core_<sistema>
+  // Salvia/autoboot (docs/RETRO.md): A grava autoboot.ini e lanca o
+  // runner; sem patch no core, retro_modo=launchdata usa a launch
+  // data nativa (so o caminho da ROM).
+  bool retroAutoboot=true;                  // retro_modo=autoboot|launchdata
+  std::string retroCoresDir="Hdd1:/Apps/Salvia360";  // Salvia do dono
+  std::string retroRunner="";  // vazio = .xex do core do sistema
+  std::map<std::string,std::string> retroRunners;  // retro_runner_<sistema>
+  std::string retroReturn="game:/default.xex";  // volta p/ a dash
+  std::string retroSalviaCfg="Hdd1:/Apps/Salvia360/salvia.cfg";
+  // Atalhos dentro do jogo. Codigo publico do Salvia: SELECT+Y abre
+  // opcoes; o projeto antigo do dono usava Back+Y. Configuravel,
+  // sem afirmar um dos dois errado (docs/RETRO.md).
+  std::string retroShortcutOptions="select+y";
+  std::string retroShortcutExit="back+start";
+  // RetroAchievements: login unico da dash, injetado no .cfg antes
+  // do boot. Token so no config.ini do console: nunca logar, nunca
+  // commitar; tela mostra mascarado. Prefira token revogavel.
+  std::string raUser, raToken;
   // Importador Series360 somente-leitura; vazio = desligado.
   std::string importSeries360;
   bool debugVisual=false;  // debug_visual=1: tela de teste geometria/texto

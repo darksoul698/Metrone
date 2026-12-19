@@ -12,7 +12,7 @@ set(PORTABLE_SOURCES
   src/config/config.cpp
   src/config/layout.cpp
   src/data/catalog.cpp
-  src/data/aurora_rxea.cpp
+  src/data/aurora_rxea.cpp src/data/aurora_import.cpp
   src/net/network.cpp
   src/update/version.cpp
   src/update/release_json.cpp
@@ -21,7 +21,7 @@ set(PORTABLE_SOURCES
   src/assets/font.cpp
   src/assets/image.cpp
   src/assets/assets.cpp
-  src/render/quad_batcher.cpp
+  src/render/quad_batcher.cpp src/render/texture_slots.cpp
   src/render/text.cpp
   src/ui/shelf.cpp
   src/ui/cover.cpp
@@ -32,6 +32,7 @@ set(PORTABLE_SOURCES
   src/system/settings_menu.cpp
   src/retro/systems.cpp
   src/retro/retro.cpp
+  src/retro/autoboot.cpp
   src/paths/state.cpp
   src/app/app.cpp)
 add_library(metrone_core STATIC ${PORTABLE_SOURCES})

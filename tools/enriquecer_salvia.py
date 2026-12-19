@@ -411,8 +411,10 @@ def main(argv=None):
     _atomic_write(fila_path, json.dumps(fila, indent=1, ensure_ascii=False))
     _atomic_write(out / "fila.txt", fila_txt(fila))
     # Lista simples p/ o xex de config ler no console (offline).
+    # v2: sistema e arquivo da ROM entram p/ o xex gerar executavel
+    # no console (Retro/<Sistema>/<Nome>/default.xex + rom.txt).
     _atomic_write(out / "biblioteca.txt", "".join(
-        f"{i['display']}|{i['nome']}|{i['crc32']}|"
+        f"{i['sistema']}|{i['display']}|{i['nome']}|{i['rom']}|{i['crc32']}|"
         f"{'capa' if i['capa'] else '-'}|{len(i['traducoes'])}\n"
         for i in fila))
     print(f"{len(fila)} jogo(s); identificados por CRC: "

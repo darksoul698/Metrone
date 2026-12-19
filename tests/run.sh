@@ -4,15 +4,15 @@ set -e
 cd "$(dirname "$0")/.."
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_main.cpp \
   src/config/config.cpp src/config/layout.cpp \
-  src/data/catalog.cpp src/data/aurora_rxea.cpp \
+  src/data/catalog.cpp src/data/aurora_rxea.cpp src/data/aurora_import.cpp \
   src/net/network.cpp src/update/version.cpp src/update/release_json.cpp \
   src/update/sha256.cpp src/update/ota.cpp src/assets/font.cpp \
-  src/assets/image.cpp src/assets/assets.cpp src/render/quad_batcher.cpp \
+  src/assets/image.cpp src/assets/assets.cpp src/render/quad_batcher.cpp src/render/texture_slots.cpp \
   src/render/text.cpp \
   src/ui/shelf.cpp src/ui/cover.cpp src/ui/grid.cpp src/ui/wallpaper.cpp \
   src/ui/screens.cpp src/system/system_ui.cpp \
   src/system/settings_menu.cpp src/retro/systems.cpp \
-  src/retro/retro.cpp src/paths/state.cpp src/app/app.cpp \
+  src/retro/retro.cpp src/retro/autoboot.cpp src/paths/state.cpp src/app/app.cpp \
   -o /tmp/metrone_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_update.cpp \
   src/config/config.cpp src/config/layout.cpp \
@@ -22,7 +22,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_update.cpp \
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_assets.cpp \
   src/config/config.cpp src/config/layout.cpp \
   src/assets/font.cpp src/assets/image.cpp src/assets/assets.cpp \
-  src/render/quad_batcher.cpp src/render/text.cpp \
+  src/render/quad_batcher.cpp src/render/texture_slots.cpp src/render/text.cpp \
   -o /tmp/metrone_assets_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_system.cpp \
   src/system/system_ui.cpp src/system/settings_menu.cpp \
@@ -30,7 +30,8 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_system.cpp \
   -o /tmp/metrone_system_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_retro.cpp \
   src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
-  src/retro/systems.cpp src/retro/retro.cpp \
+  src/retro/systems.cpp src/retro/retro.cpp src/retro/autoboot.cpp \
+  src/paths/state.cpp \
   -o /tmp/metrone_retro_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_paths.cpp \
   src/config/config.cpp src/config/layout.cpp \
