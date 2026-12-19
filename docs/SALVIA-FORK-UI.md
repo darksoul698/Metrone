@@ -1,0 +1,200 @@
+# Modificar a interface do próprio Salvia: viabilidade
+
+Pedido do dono em 2026-12-19: em vez de recriar um config externo,
+modificar a interface do Salvia — botões modernos, busca libretro de
+capas/metadados, tela de detalhes. Pesquisa somente leitura no repo
+público `danibiker/Salvia`; nenhum código copiado para o Metrone.
+
+## Veredito em uma frase
+
+**É possível, mas não é um tema: é um fork com build Windows/XDK e
+recompilação de todos os cores.** O frontend não é um menu separado
+que dá para trocar sozinho — ele está embutido em cada `.xex` de
+core. Vale a pena só se o objetivo for "o Salvia vira nosso frontend
+retro com cara de Series"; para configurar e enriquecer, o config
+externo continua mais barato. O caminho inteligente é híbrido e em
+fases, com o primeiro passo sendo compilar o Salvia **sem
+modificação** e rodar — se isso não fechar, o resto nem começa.
+
+## 1. Arquitetura: onde a UI mora
+
+Confirmado no `COMPILING.md` do repo, com as palavras do autor:
+"Due to the architecture of xbox 360 each core can't be compiled into
+a dynamic library and loaded in runtime, so each .xex file integrates
+the frontend and each core code."
+
+- **Não há launcher separado.** O pacote é ~35–40 `.xex`, um por
+  core (`Snes9x.xex`, `Genesis-Plus-GX.xex`, `pcsxr-360.xex`...),
+  cada um com o frontend inteiro linkado dentro. O `default.xex` é
+  só mais uma configuração de build (`Release_default` na lista do
+  `rebuildAllXbox.bat`), não um menu que chama os outros: abrir
+  qualquer core abre o frontend naquele sistema, e trocar de sistema
+  relança outro `.xex` com launch data (ver
+  `docs/SALVIA-XEX-POR-ROM.md`).
+- **Consequência direta:** mudar botão, cor, layout ou busca no
+  código da UI exige **relinkar todos os cores** para a mudança
+  aparecer em todos. Mudar só o `default.xex` moderniza a porta de
+  entrada e deixa o menu feio intacto dentro de cada jogo
+  (SELECT+Y) e ao sair para a seleção.
+- **UI é código nosso conhecido:** `src/uiobjects/`
+  (`listmenu`, `image`, `textarea`, `object`, `tilemap`),
+  `src/menus/` (`gamemenu`, `gestormenus`, `menuassetloader`),
+  desenho SDL 1.2 (`libSDLx360`, `SDL_gfxPrimitives`,
+  `SDL_rotozoom`, `SDL_image`, `SDL_ttf360`) sobre superfícies —
+  immediate mode em software, sem GPU/shader na UI. Fonte Arimo
+  embutida no binário (`src/font/Arimo_Regular.ttf.h`), cores em
+  constantes (`Constant::colors`), sem sistema de tema: `assets/`
+  no repo só tem `extra/`, `i18n/` e `shaders/`; fundo/música por
+  sistema são arquivos da instalação, não do repo.
+- **Rede já existe dentro dele:** `src/http/` com curl + wolfSSL
+  (`libs/`), scraper ScreenScraper (`scrapper.cpp`), cheats da
+  libretro-database, GameFAQs, RetroAchievements e fila de download
+  segura (`safedownloadqueue.h`). Ou seja: HTTPS no console, dentro
+  do Salvia, já está resolvido — o que falta para a busca libretro
+  é cliente novo, não infraestrutura.
+
+## 2. Build: o gargalo real
+
+Requisitos oficiais (`COMPILING.md`): **Visual Studio 2010 SP1 +
+Xbox 360 Extensions 2.0.21256.0** (o XDK). Ordem de build em três
+etapas com `.bat`: `libs/rebuildAllXbox.bat` (SDL, curl, wolfSSL,
+zlib, rcheevos...), `libretro/rebuildAll.bat` (cada core vira
+biblioteca estática, ~35 soluções VS2010), `rebuildAllXbox.bat`
+(linka frontend+core em cada `.xex`, 35 configurações
+`Release_*` no mesmo `Salvia.vcxproj`, plataforma "Xbox 360").
+
+- **No nosso ambiente Linux/xsdk: não compila.** O projeto é
+  `.sln`/`.vcxproj` MSBuild com plataforma Xbox 360 do XDK, SDL
+  portado para XDK e cores com projetos VS2010. Portar isso para
+  xsdk seria reescrever a camada de plataforma do frontend e de
+  cada core — maior que o próprio fork de UI. Descartado.
+- **No Windows do dono: compila, se o XDK estiver lá.** O dono já
+  teve XDK de projeto paralelo rodando (Metro720). Com VS2010 SP1 +
+  XDK 21256 instalados, o build é os três `.bat` em sequência.
+  Sem XDK instalado, instalar/licenciar é o primeiro custo — e é
+  decisão dele, não nossa.
+- **Tempo de build (estimativa honesta, não medida):** libs uma vez;
+  cores uma vez (só relinkam quando o frontend muda — a biblioteca
+  do core não recompila se só a UI mudar); relink de ~35
+  configurações a cada mudança de UI. Na prática: iterar UI =
+  compilar 1 configuração (ex. `Release_default` ou
+  `Release_Snes9x`), testar no console, e só no fim rodar o
+  `rebuildAllXbox.bat` inteiro. Build completo do zero é coisa de
+  dezenas de minutos a horas em máquina comum, com os cores grandes
+  (MAME, FBNeo, ScummVM, PCSX) dominando.
+- **Iteração visual é lenta por natureza:** sem emulador com GPU
+  aqui, cada ajuste de botão é build → copiar `.xex` → console →
+  foto. A versão Windows do Salvia (mesmo código, `rebuildAllWin.bat`)
+  ajuda a iterar layout no PC antes de ir ao console — é o atalho
+  de desenvolvimento óbvio.
+
+## 3. O que dá para fazer, item a item
+
+### Botões modernos / visual Series
+
+- **Sem recompilar (fase 1):** fundo e música por sistema,
+  idioma, e o que o `salvia.cfg` expõe. Disfarça, não redesenha.
+  Ícone, cor de foco e layout continuam os dele.
+- **Com fork:** trocar `Constant::colors`, fonte embutida, e o
+  desenho do `listmenu` (retângulo de seleção translúcido hoje)
+  por cartões com canto arredondado, foco animado e ícones —
+  SDL_gfx já tem primitivas (rounded box, etc.) e `SDL_image`
+  carrega PNG, então ícone Fluent nosso entra como PNG em
+  `assets/` lido em runtime, sem embutir. Limite: desenho em
+  software SDL 1.2 a 720p/1080p — blur, sombra suave e animação
+  rica custam CPU; visual limpo e chapado estilo Series é viável,
+  vidro fosco não.
+- **Tela de detalhes por jogo:** é tela nova em `src/menus/`
+  reusando `image`/`textarea`/`listmenu` — capa grande, sinopse,
+  metadados e ações (jogar, opções, buscar arte). É a peça que
+  mais aproxima do Series e a que mais código novo pede.
+
+### Busca libretro (capas/metadados)
+
+- **Já existe scraper ScreenScraper** com conta do usuário e
+  credencial de dev embutida (`dev_credentials.h` — num fork,
+  isso vira problema: credencial de dev de terceiro não se
+  redistribui; usar a nossa ou a do dono).
+- **libretro-thumbnails/database como fonte nova:** cliente HTTP
+  simples sobre o curl que já está lá; URL estática por sistema +
+  nome No-Intro para capa/snap/title, DAT para metadados.
+  Identificação pelo conteúdo (CRC/header, nosso desenho em
+  `docs/SALVIA-CONFIG-XEX.md`) entra como casamento antes da
+  busca — nome de arquivo continua sendo só dica.
+- **Cache offline continua valendo:** baixar no console com fila e
+  rate limit, gravar ao lado da ROM/no `data/`; biblioteca grande
+  pede lote com aprovação, igual ao enriquecedor do PC. A busca
+  dentro do Salvia não elimina o enriquecedor — ela o complementa
+  para o jogo avulso sem capa.
+
+## 4. Licença e estratégia de fork
+
+- Salvia é **AGPL-3.0**: modificar e distribuir binário obriga
+  publicar o fonte correspondente, sob AGPL, com crédito. Uso só
+  no console do dono, sem distribuir, não dispara a obrigação na
+  prática — mas "Salvia Metrone" para a comunidade, sim.
+- **Compatibilidade com cores oficiais:** como frontend e core são
+  um binário só, não existe "UI nova + cores oficiais antigos" no
+  mesmo `.xex`. O que dá: pasta mista, alguns cores do fork e
+  outros oficiais, todos lendo o mesmo `salvia.cfg`/`.opt`/`data/`
+  — saves e config sobrevivem à troca, desde que não mudemos
+  formato. Regra do fork: **não quebrar formato de arquivo**;
+  UI nova, dados iguais.
+- **Upstream primeiro:** o autor mantém o projeto ativo e o
+  desenho dele já aceita fundo/música por sistema. Propor tema/
+  cores configuráveis e busca libretro como PR é o caminho que
+  elimina manutenção de fork; fork próprio só se o upstream não
+  quiser a direção visual. Mesmo recusado, o PR vira o patch
+  mínimo que mantemos.
+- **Nome:** fork distribuído não deve se passar pelo original;
+  "Salvia Metrone" (ou nome próprio) com crédito ao danibiker e
+  link do fonte, como a AGPL pede.
+
+## 5. Plano em fases, com custo honesto
+
+| Fase | O que é | Custo | Prova |
+|---|---|---|---|
+| 0 | Compilar Salvia **sem modificação** no Windows/XDK do dono (1 core + default) e rodar no console | instalar/conferir VS2010+XDK; build de libs+cores 1× | `.xex` nosso abre, jogo roda, save nasce |
+| 1 | Tema sem recompilar: fundos/música por sistema, config | horas, só assets | foto da tela inicial nova |
+| 2 | Fork só do visual: cores, fonte, listmenu moderno, ícones PNG; iterar na versão Windows, validar 1 core no console | dias de código SDL; relink de 1 config por iteração | mesmo jogo, menu novo, SELECT+Y novo |
+| 3 | Tela de detalhes + busca libretro (thumbnails/DAT) com cache e fila | dias; cliente HTTP novo sobre curl existente | jogo sem capa ganha capa pelo console |
+| 4 | Release do fork: relink dos ~35 cores, fonte publicado AGPL, pacote | build completo + teste por sistema | pasta inteira substituindo a oficial sem perder save/config |
+
+Só o console prova: desempenho do desenho SDL com a UI nova,
+tempo de relink real na máquina do dono, comportamento do
+SELECT+Y com o jogo rodando e se o XDK dele compila o projeto
+como está (dependência faltando é o risco da fase 0).
+
+## 6. Veredito: fork vs config externo
+
+- **Para configurar e enriquecer: config externo ganha.** Já está
+  prototipado, roda com xsdk no nosso ambiente, não depende de
+  XDK, não recompila 35 cores a cada ajuste e não cria obrigação
+  AGPL. O menu feio continua existindo, mas o dono quase nunca
+  abre ele.
+- **Para a experiência dentro do Salvia ser bonita de verdade:
+  só o fork resolve.** Quem joga retro todo dia cai no menu dele
+  ao sair do jogo e no SELECT+Y; nenhuma tela externa muda isso.
+- **Recomendação firme:** não escolher um e matar o outro. Manter
+  o config externo como ferramenta de biblioteca/configuração e
+  tratar o fork como projeto paralelo com portão de entrada
+  claro: **fase 0 primeiro** — compilar sem modificar e rodar.
+  Se a fase 0 fechar numa tarde, a fase 2 (visual) é um projeto
+  de dias com retorno alto para o dono; se a fase 0 travar em
+  XDK/dependência, o fork morre ali sem ter custado o resto.
+  Antes de qualquer código de UI, abrir conversa/PR com o autor
+  propondo tema configurável — se ele aceitar, metade do fork
+  vira contribuição e a manutenção some.
+
+## Fontes
+
+- Salvia: https://github.com/danibiker/Salvia (`COMPILING.md`:
+  VS2010 SP1 + XDK 2.0.21256, três `.bat`, "each .xex file
+  integrates the frontend and each core code"; `rebuildAllXbox.bat`:
+  35 configurações `Release_*`; `src/uiobjects/`, `src/menus/`,
+  `src/http/scrapper.cpp`, `src/font/fonts.cpp`)
+- Licença AGPL-3.0 do repo; scraper ScreenScraper e cheats
+  libretro-database já embutidos (README)
+- Nosso contexto: `docs/SALVIA-XEX-POR-ROM.md` §9 (rotas de
+  visual), `docs/SALVIA-CONFIG-XEX.md` (identificação por
+  conteúdo, fontes de enriquecimento)
