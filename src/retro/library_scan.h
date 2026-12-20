@@ -40,6 +40,9 @@ struct RetroScanDiag {
   std::string mainDir;  // 1a pasta tentada (rom_directory)
   int seen=0,accepted=0,listFail=0;
   bool fromConfig=false;  // aba do salvia.cfg (nao so reserva)
+  std::string assetsDir;  // pasta de arte escolhida (scraper)
+  bool packedArt=false;   // images.bin achado em alguma pasta
+  int cheatGames=0;       // jogos com .cht achado
 };
 // Carimbo do build (data/hora da compilacao), p/ o dono
 // confirmar na tela que esta rodando o pacote novo.

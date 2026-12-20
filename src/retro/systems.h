@@ -29,6 +29,12 @@ struct RetroSystem {
 };
 // "4:3 - 320x224 - cartucho - A B C Start": linha de detalhes/Modal.
 std::string retroFormatLine(const RetroSystem& sys);
+// Selo de tamanho como nas caixas da epoca: cartucho em megabits
+// ("8 MEGA", "16 MEGA", "32 MEGA"; <1 Mbit vira KB), CD/arcade/
+// disquete em MB/KB. sizeBytes = tamanho real do arquivo da ROM
+// (cabecalho copiador de 512 B descontado). Vazio se 0.
+std::string retroCartSizeLabel(const std::string& systemId,
+                               std::uint64_t sizeBytes);
 const std::vector<RetroSystem>& retroSystems();
 // Aceita id, pasta (Genesis) e apelidos (ps1, vb, lynx, doom...).
 const RetroSystem* findRetroSystem(const std::string& id);

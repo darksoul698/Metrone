@@ -5,7 +5,12 @@
 #include "theme/theme.h"
 #include "render/text.h"
 #include "system/settings_menu.h"
+#include <cctype>
+#include <cstdio>
 #include "retro/cheats.h"
+#include "retro/systems.h"
+#include "retro/autoboot.h"
+#include "retro/rom_id.h"
 #include "retro/cover_gen.h"
 #include "ui/icons.h"
 // Tela Biblioteca numa tela so (foto Series360, 2026-12-19):
@@ -120,7 +125,7 @@ bool App::libraryFrame(const PadState& pad){
     if(e.b||e.x) gameModalOpen_=false;
     else if(e.a){
       std::string id=opts[gameModalField_].id;
-      if(id=="trapacas"){ openCheatModal(it->game); return true; }
+      if(id=="trapacas"){ openCheatModal(it->game,it->retroSystem); return true; }
       if(id=="alterarcapa"){
         gameModalOpen_=false;
         openCoverChoice(it->game,it->retroSystem);
@@ -348,16 +353,74 @@ void App::drawLibrary(QuadBatcher& batch){
   if(cheatModalOpen_) drawCheatModal(batch);
   if(coverChoiceOpen_) drawCoverChoice(batch);
 }
-void App::openCheatModal(const Game& g){
-  cheatPath_=cheatFilePath(config_,g);
+void App::openCheatModal(const Game& g,int retroSystem){
+  // Candidatos + traducao p/ device path: ler o alias Hdd1:\
+  // direto nao abre no console (bug "nao tem os cht do Salvia").
+  std::string coreFile=retroSystem>=0&&
+      retroSystem<(int)retroTab_.size()
+      ?retroTab_[retroSystem].coreFile:"";
+  cheatTried_=cheatFileCandidates(config_,g,coreFile);
+  {
+    // Baixado pelo Salvia: <hash>_<CRC32 da ROM>.cht na pasta
+    // do core. Sem listar a pasta, esse arquivo e invisivel.
+    std::string rom;
+    for(const std::string& dev:devicePathCandidates(g.path))
+      if(files_.readText(dev,rom)) break;
+    if(!rom.empty()&&rom.size()<=64u<<20){
+      char crcHex[16];
+      std::snprintf(crcHex,sizeof crcHex,"%08x",crc32Rom(rom));
+      std::string suffix=std::string("_")+crcHex+".cht";
+      std::vector<std::string> hashHits;
+      std::vector<std::string> dirs;
+      for(const std::string& cand:cheatTried_){
+        size_t slash=cand.find_last_of("\\/");
+        if(slash==std::string::npos) continue;
+        std::string dir=cand.substr(0,slash);
+        if(std::find(dirs.begin(),dirs.end(),dir)==dirs.end())
+          dirs.push_back(dir);
+      }
+      for(const std::string& dir:dirs){
+        std::vector<StateDirEntry> entries;
+        bool listed=false;
+        for(const std::string& dev:devicePathCandidates(dir))
+          if(files_.listDir(dev,entries)){ listed=true; break; }
+        if(!listed) continue;
+        for(const StateDirEntry& e:entries){
+          std::string low=e.name;
+          for(char& c:low) c=(char)std::tolower((unsigned char)c);
+          if(low.size()>suffix.size()&&
+             low.compare(low.size()-suffix.size(),
+                         suffix.size(),suffix)==0)
+            hashHits.push_back(dir+"\\"+e.name);
+        }
+        if(!hashHits.empty()) break;
+      }
+      // Baixado vence o manual na resolucao do Salvia: vai antes.
+      cheatTried_.insert(cheatTried_.begin(),
+                         hashHits.begin(),hashHits.end());
+    }
+  }
+  cheatPath_=cheatTried_.empty()?"":cheatTried_[0];
   cheatGameName_=g.name;
   cheatEntries_.clear(); cheatModalField_=0; cheatStatus_="";
-  std::string text;
-  if(!cheatPath_.empty()&&files_.readText(cheatPath_,text))
-    cheatEntries_=parseCheats(text);
+  for(const std::string& cand:cheatTried_){
+    std::string text;
+    bool found=false;
+    for(const std::string& dev:devicePathCandidates(cand))
+      if(files_.readText(dev,text)){
+        cheatPath_=dev; found=true; break; }
+    if(found){
+      cheatEntries_=parseCheats(text);
+      if(!cheatEntries_.empty()) break;
+    }
+  }
   cheatModalOpen_=true;
-  std::printf("metrone: trapacas de %s: %d em %s\n",g.name.c_str(),
-      (int)cheatEntries_.size(),cheatPath_.c_str());
+  std::printf("metrone: trapacas de %s: %d em %s (tentados %u)\n",
+      g.name.c_str(),(int)cheatEntries_.size(),
+      cheatPath_.c_str(),(unsigned)cheatTried_.size());
+  for(size_t i=0;i<cheatTried_.size()&&i<4;i++)
+    std::printf("metrone: cht tentado %s\n",
+                cheatTried_[i].c_str());
 }
 void App::drawCheatModal(QuadBatcher& batch){
   batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xCC000000u);
@@ -383,9 +446,18 @@ void App::drawCheatModal(QuadBatcher& batch){
     drawTextQuads(batch,assets_.font(),17,
         "cheats. O arquivo esperado e:",
         x+40,y+182,0xFFE8EEF4u,fontTextureId_);
-    drawTextQuads(batch,assets_.font(),15,
-        truncateText(assets_.font(),15,cheatPath_,820),
-        x+40,y+220,0xFF8FA3B8u,fontTextureId_);
+    float ty=y+220;
+    for(size_t i=0;i<cheatTried_.size()&&i<3;i++){
+      drawTextQuads(batch,assets_.font(),15,
+          truncateText(assets_.font(),15,cheatTried_[i],820),
+          x+40,ty,0xFF8FA3B8u,fontTextureId_);
+      ty+=26;
+    }
+    if(cheatTried_.size()>3)
+      drawTextQuads(batch,assets_.font(),15,
+          "+ "+std::to_string(cheatTried_.size()-3)+
+          " variantes (core/sistema/nome) tentadas",
+          x+40,ty,0xFF8FA3B8u,fontTextureId_);
   }
   const int visible=8;
   int first=std::max(0,std::min(cheatModalField_-visible+1,
@@ -461,6 +533,13 @@ void App::drawGameOptions(QuadBatcher& batch){
         0xFFFFFFFFu,fontTextureId_);
     sy+=42;
   };
+  if(g.platform==Platform::Retro){
+    // ZIP/7z e tamanho comprimido, nao o do cartucho: sem selo.
+    std::string ext=fileExtension(g.path);
+    std::string cart=(ext=="zip"||ext=="7z")?""
+        :retroCartSizeLabel(g.systemId,g.sizeBytes);
+    if(!cart.empty()) seal(icon::kGames,cart);
+  }
   if(g.playSeconds>0){
     std::uint64_t m=g.playSeconds/60;
     seal(icon::kClock,m>=60?std::to_string(m/60)+" h "+

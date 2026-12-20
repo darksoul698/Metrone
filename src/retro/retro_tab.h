@@ -22,7 +22,8 @@ struct RetroTabSystem {
   // Reaproveitado da instalacao do Salvia (somente leitura):
   std::string coreFile;       // Genesis-Plus-GX.xex
   std::string formatLine;     // 4:3 - 320x224 - cartucho - A B C
-  std::string assetsDir;      // config/<emu>.cfg: assets=
+  std::string assetsDir;      // assets= resolvido (c/ arte)
+  std::string titleBkgDir;    // title_bkg_assets= resolvido
   std::string titlePath;      // <assets>\title.png (logo do console)
   std::string backgroundPath; // <assets>\background.jpg
   std::string musicFile;      // music_file= (fundo musical do sistema)
@@ -53,6 +54,12 @@ void applySalviaConfigs(std::vector<RetroTabSystem>& tab,
                         const std::vector<SalviaEmuConfig>& emus,
                         const FileExists& exists);
 // Caminhos candidatos da arte de um jogo na pasta assets do emu.
+// Pastas onde a arte do scraper pode morar, na ordem: assets=,
+// title_bkg_assets=, assets/<sistema|pasta|apelidos|mame|fbn>.
+// cfg real varia (fbneo: assets=assets\mame, title_bkg=assets\fbn)
+// e assets= pode vir pelado/game:\/relativo (2026-12-19).
+std::vector<std::string> salviaAssetDirs(
+    const Config& cfg,const RetroTabSystem& sys);
 std::string salviaBoxArtPath(const std::string& assetsDir,
                              const std::string& romFileName);
 // Miniatura do cartucho/midia: candidatos na ordem cart/,

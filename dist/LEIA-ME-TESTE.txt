@@ -254,3 +254,16 @@ AJUSTE 2026-12-19 22:50 (capa libretro PELO NOME, sem exigir CRC)
     entre candidatos e durante o download (KB), timeout curto
     de 4s por candidato, teto de tentativas, previa menor e
     cache em cache\escolha-raw (nao rebaixa o que ja baixou).
+
+CORRECAO 2026-12-19 23:15 (download lento / scraper / cht)
+  Pacote enxuto Metrone-so-default-xex.zip: so default.xex,
+  mandar por FTP p/ Hdd1:\apps\Metrone\ sobrescrevendo, sem
+  tocar na cache\.
+  - Alterar capa abre na hora e baixa SO a previa focada
+    (direita baixa a proxima), cache de acerto e de falha.
+  - Arte do scraper procurada em assets=, title_bkg_assets= e
+    assets\<sistema|mame|fbn>; Atualizar biblioteca mostra no
+    diagnostico pasta de arte, images.bin sim/nao e cht=N/total.
+  - Trapacas: candidatos data\cheats\<core>\<stem>.cht +
+    variantes e arquivo baixado com nome de hash do Salvia.
+  - Modal do jogo: selo de tamanho da epoca (ex. 16 MEGA).

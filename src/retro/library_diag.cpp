@@ -26,6 +26,18 @@ std::string buildRetroScanDiagnostic(
       ok+=d.id+" "+std::to_string(d.accepted);
     }
   if(!ok.empty()) out+="\nentraram: "+ok;
+  // Arte do scraper + trapaças por sistema (2026-12-19: "nao tem
+  // o scraper e nem os cht"): pasta tentada e o que achou, na TV.
+  int artShown=0;
+  for(const RetroScanDiag& d:diags){
+    if(d.accepted==0||artShown>=4) continue;
+    artShown++;
+    out+="\n"+d.id+" arte: "+
+        (d.assetsDir.empty()?"(sem assets)":d.assetsDir)+
+        " images.bin="+(d.packedArt?"sim":"nao")+
+        " cht="+std::to_string(d.cheatGames)+"/"+
+        std::to_string(d.accepted);
+  }
   // Falhas so das abas da config: sistema da tabela sem pasta
   // e normal (reserva), nao e erro p/ mostrar.
   int shown=0,hidden=0;

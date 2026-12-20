@@ -30,9 +30,16 @@ std::vector<CheatEntry> parseCheats(const std::string& text);
 // intacto; insere a linha apos o code/desc se ainda nao existir.
 std::string setCheatEnabled(const std::string& text,int index,
                             bool enabled);
-// Caminho do .cht do jogo na instalacao do Salvia (alias Hdd1:).
-// Vazio se o sistema nao tem nome de core conhecido.
+// Caminho principal do .cht do jogo (alias Hdd1:).
 std::string cheatFilePath(const Config& cfg,const Game& game);
+// Candidatos reais do .cht (2026-12-19: "nao tem os cht do
+// Salvia"): subpasta varia por core libretro ("Genesis Plus GX"),
+// executavel ("Genesis-Plus-GX"), sistema ("genesis"/pasta roms)
+// e o arquivo pode ser stem, nome limpo ou com regiao. Quem le
+// tenta cada um traduzido p/ device path; coreFile = .xex da aba.
+std::vector<std::string> cheatFileCandidates(
+    const Config& cfg,const Game& game,
+    const std::string& coreFile="");
 // Descricao em portugues por dicionario local de termos comuns
 // (infinite health/lives/ammo, invincibility, level select...).
 // Sem termo conhecido, devolve o original sem inventar.

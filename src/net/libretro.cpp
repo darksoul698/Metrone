@@ -163,7 +163,7 @@ LibretroArtResult downloadLibretroArt(
     int attempt=0;
     for(const std::string& url:
           libretroThumbUrls(sys->thumbSystem,kind,names)){
-      if(++attempt>18) break;  // teto: nao congelar a interface
+      if(++attempt>8) break;  // teto curto: nao congelar
       say("buscando "+kind+" ("+std::to_string(attempt)+")...");
       std::vector<std::uint8_t> body;
       std::size_t shown=0;
@@ -171,7 +171,7 @@ LibretroArtResult downloadLibretroArt(
         if(got-shown>=64u<<10){ shown=got;
           say("baixando ("+std::to_string(got>>10)+" KB)..."); }
       };
-      if(!http.get(url,body,prog,8u<<20,4)) continue;
+      if(!http.get(url,body,prog,8u<<20,3)) continue;
       if(isPng(body)){
         if(files.writeText(dest,
               std::string(body.begin(),body.end()))){
@@ -190,7 +190,7 @@ LibretroArtResult downloadLibretroArt(
         std::string base=url.substr(0,url.rfind('/')+1);
         std::vector<std::uint8_t> body2;
         if(http.get(base+percentEncode(target),body2,nullptr,
-                    8u<<20,4)&&isPng(body2))
+                    8u<<20,3)&&isPng(body2))
           return files.writeText(dest,
               std::string(body2.begin(),body2.end()));
       }
@@ -222,7 +222,7 @@ LibretroArtResult downloadLibretroArt(
       if(!(files.exists(datPath)&&files.readText(datPath,dat))){
         std::vector<std::uint8_t> body;
         if(http.get(libretroDatUrl(k.kind,sys->thumbSystem),body,
-                    nullptr,4u<<20,8)){
+                    nullptr,4u<<20,4)){
           dat.assign(body.begin(),body.end());
           files.writeText(datPath,dat);
         }

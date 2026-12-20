@@ -34,13 +34,16 @@ class App {
   void drawGameOptions(QuadBatcher& batch);
   // Modal de trapacas sobre o modal do jogo: lista do .cht do
   // Salvia, A liga/desliga gravando cheatN_enable no arquivo.
-  void openCheatModal(const Game& g);
+  void openCheatModal(const Game& g,int retroSystem=-1);
   // Modal Alterar capa: scraper primeiro; libretro por CRC/nome
   // com previa COM faixa, A grava e atualiza o tile, B volta.
-  struct CoverChoice{ std::string label,previewPath,rawBytes; };
+  struct CoverChoice{ std::string label,previewPath,rawBytes;
+    std::string url,cachePath;  // libretro: download sob demanda
+    bool loaded=false,failed=false; };
   void openCoverChoice(const Game& g,int retroSystem);
   void drawCoverChoice(QuadBatcher& batch);
   bool coverChoiceFrame(const PadState& pad);
+  bool loadCoverChoice(int index);  // baixa so a focada
   void drawCheatModal(QuadBatcher& batch);
   void rebuildLibrary();
   const LibraryItem* focusedLibraryItem() const;
@@ -105,6 +108,7 @@ class App {
   Game coverChoiceTarget_; int coverChoiceSystem_=-1;
   std::vector<CheatEntry> cheatEntries_;
   std::string cheatPath_, cheatGameName_, cheatStatus_;
+  std::vector<std::string> cheatTried_;  // caminhos tentados
   StorageInfo storage_;
   RetroOptionsCache retroCache_;   // retro.cache (Modal Y)
   std::vector<RetroTabSystem> retroTab_;  // varredura Salvia+complemento

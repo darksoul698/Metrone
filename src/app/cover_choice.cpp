@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include "theme/theme.h"
 #include "render/text.h"
 #include "retro/cover_gen.h"
@@ -111,7 +113,9 @@ void App::openCoverChoice(const Game& g,int retroSystem){
     if(!files_.writeText(path,encodePng(shrinkPreview(prev))))
       return false;
     pngTextureIds_.erase(path);
-    coverChoices_.push_back({label,path,raw});
+    CoverChoice cc; cc.label=label; cc.previewPath=path;
+    cc.rawBytes=raw; cc.loaded=true;
+    coverChoices_.push_back(cc);
     return true;
   };
   // 2a) Scraper/Salvia primeiro: images.bin extraido
@@ -123,77 +127,146 @@ void App::openCoverChoice(const Game& g,int retroSystem){
     if(readAlias(files_,extracted,raw))
       addCandidate("Scraper/Salvia (images.bin)",raw);
     if(retroSystem>=0&&retroSystem<(int)retroTab_.size()){
-      const std::string& assets=retroTab_[retroSystem].assetsDir;
       std::string stem=g.path;
       size_t slash=stem.find_last_of("\\/");
       if(slash!=std::string::npos) stem=stem.substr(slash+1);
       size_t dot=stem.rfind('.');
       if(dot!=std::string::npos) stem=stem.substr(0,dot);
-      for(const char* kind:{"box2d","cart","cartridge","box3d",
-                             "snap","snaptit"}){
-        for(const std::string& n:{stem,g.name,
-            stem+" (Brazil)",stem+" (USA)",stem+" (Europe)",
-            g.name+" (Brazil)",g.name+" (USA)"}){
-          if(readAlias(files_,assets+"\\"+kind+"\\"+n+".png",raw))
-            addCandidate(std::string("Scraper/Salvia (")+kind+")",
-                         raw);
+      // Todas as pastas candidatas (assets=/title_bkg_assets=/
+      // assets/<sistema|mame|fbn>), box2d/cart primeiro.
+      for(const std::string& assets:
+            salviaAssetDirs(config_,retroTab_[retroSystem])){
+        for(const char* kind:{"box2d","cart","snap","snaptit"}){
+          for(const std::string& n:{stem,g.name,
+              stem+" (Brazil)",stem+" (USA)",stem+" (Europe)"}){
+            if(readAlias(files_,assets+"\\"+kind+"\\"+n+".png",
+                         raw))
+              addCandidate(std::string("Scraper/Salvia (")+kind+
+                           ")",raw);
+          }
         }
+        if(coverChoices_.size()>=3) break;
       }
     }
   }
-  // Download sem congelar: overlay redesenhado entre candidatos
-  // e durante cada download (progresso por bytes), timeout
-  // curto por candidato, cache de acertos p/ nao rebaixar e
-  // teto de tentativas. Sincrono, mas a tela anda o tempo todo.
+  // Download PREGUICOSO (2026-12-19: "download da capa lento"):
+  // o modal abre na hora so com descritores; baixa apenas a
+  // candidata FOCADA (loadCoverChoice no frame/navegacao), com
+  // cache de acerto e de falha. Teto de 8 descritores: caixa
+  // (4 nomes) + tela/titulo (2 cada), host raw primeiro.
   files_.ensureDir(store_.paths().join("cache\\escolha-raw"));
-  int attempts=0;
+  int added=0;
   for(const char* kind:{"Named_Boxarts","Named_Snaps",
                          "Named_Titles"}){
-    if((int)coverChoices_.size()>=6&&
-       std::string(kind)!="Named_Boxarts") break;
+    int perKind=std::string(kind)=="Named_Boxarts"?4:2;
+    int inKind=0;
     for(const std::string& name:names){
-      if((int)coverChoices_.size()>=12||attempts>=18) break;
+      if(added>=8||inKind>=perKind) break;
       std::vector<std::string> urls=libretroThumbUrls(
           sys->thumbSystem,kind,{name});
       if(urls.empty()) continue;
-      std::string rawPath=store_.paths().join(
+      CoverChoice cc;
+      std::string kindLabel=std::string(kind)=="Named_Boxarts"
+          ?"caixa":std::string(kind)=="Named_Snaps"?"tela"
+          :"titulo";
+      cc.label=name==id.canonical&&id.matched
+          ?"Libretro (sugestao CRC): "+name+" ("+kindLabel+")"
+          :"Baixar pelo nome: "+name+" ("+kindLabel+")";
+      cc.url=urls[0];  // raw.githubusercontent primeiro
+      cc.cachePath=store_.paths().join(
           "cache\\escolha-raw\\"+std::string(tid)+"-"+
           cacheKey(std::string(kind)+"-"+name)+".png");
-      std::string raw;
-      if(files_.exists(rawPath)&&files_.readText(rawPath,raw)&&
-         isPng(std::vector<std::uint8_t>(raw.begin(),raw.end()))){
-        // cache: sem rede, sem travar
-      } else {
-        attempts++;
-        netProgress("Baixar pelo nome: "+name+" ("+
-                    std::to_string(attempts)+")...");
-        std::vector<std::uint8_t> body;
-        std::size_t shown=0;
-        auto prog=[&](std::size_t got,std::size_t){
-          if(got-shown>=64u<<10){
-            shown=got;
-            netProgress("Baixando capa: "+name+" ("+
-                        std::to_string(got>>10)+" KB)");
-          }
-        };
-        if(!http_->get(urls[0],body,prog,8u<<20,4)||!isPng(body))
-          continue;
-        raw.assign(body.begin(),body.end());
-        files_.writeText(rawPath,raw);
-      }
-      std::string kindLabel=std::string(kind)=="Named_Boxarts"
-          ?"caixa":std::string(kind)=="Named_Snaps"?"tela":"titulo";
-      addCandidate(name==id.canonical&&id.matched
-          ?"Libretro (sugestao CRC): "+name+" ("+kindLabel+")"
-          :"Baixar pelo nome: "+name+" ("+kindLabel+")",raw);
+      cc.previewPath=store_.paths().join(
+          "cache\\escolha\\"+std::string(tid)+"-"+
+          std::to_string(coverChoices_.size())+".png");
+      coverChoices_.push_back(cc);
+      added++; inKind++;
     }
-    if((int)coverChoices_.size()>=12) break;
   }
   netStatus_.clear();
   if(coverChoices_.empty())
     coverChoiceStatus_="Nenhuma capa achada (scraper nem libretro)";
+  else if(!coverChoices_[0].loaded)
+    coverChoiceStatus_="Baixando a previa focada...";
   std::printf("metrone: alterar capa %s: %d candidato(s)\n",
               g.name.c_str(),(int)coverChoices_.size());
+}
+bool App::loadCoverChoice(int index){
+  if(index<0||index>=(int)coverChoices_.size()) return false;
+  CoverChoice& c=coverChoices_[index];
+  if(c.loaded) return true;
+  if(c.failed||c.url.empty()) return false;
+  const Game& g=coverChoiceTarget_;
+  const RetroSystem* sys=findRetroSystem(g.systemId);
+  std::string display=coverChoiceSystem_>=0&&
+      coverChoiceSystem_<(int)retroTab_.size()
+      ?retroTab_[coverChoiceSystem_].display
+      :(sys?sys->name:g.systemId);
+  std::string raw;
+  bool fromCache=files_.exists(c.cachePath)&&
+      files_.readText(c.cachePath,raw)&&
+      isPng(std::vector<std::uint8_t>(raw.begin(),raw.end()));
+  if(!fromCache){
+    // Cache de falha (7 dias): candidata que nao existe nao
+    // segura a interface de novo a cada abertura do modal.
+    std::string missPath=c.cachePath+".miss";
+    std::string miss;
+    if(files_.exists(missPath)&&files_.readText(missPath,miss)){
+      long long when=std::atoll(miss.c_str());
+      if(when>0&&(long long)std::time(nullptr)-when<7*24*3600){
+        c.failed=true;
+        coverChoiceStatus_="Sem esta capa no libretro "
+            "(direita tenta a proxima)";
+        return false;
+      }
+    }
+    if(!http_) http_=createHttpsClient();
+    netProgress("Baixando capa "+std::to_string(index+1)+"/"+
+        std::to_string(coverChoices_.size())+": "+c.label);
+    std::vector<std::uint8_t> body;
+    std::size_t shown=0;
+    auto prog=[&](std::size_t got,std::size_t){
+      if(got-shown>=32u<<10){ shown=got;
+        netProgress("Baixando capa: "+
+                    std::to_string(got>>10)+" KB"); } };
+    bool ok=http_->get(c.url,body,prog,8u<<20,3)&&isPng(body);
+    netStatus_.clear();
+    if(!ok){
+      c.failed=true;
+      files_.writeText(missPath,
+          std::to_string((long long)std::time(nullptr)));
+      coverChoiceStatus_="Sem esta capa no libretro "
+          "(direita tenta a proxima)";
+      std::printf("metrone: capa candidata falhou %s\n",
+                  c.url.c_str());
+      return false;
+    }
+    raw.assign(body.begin(),body.end());
+    files_.writeText(c.cachePath,raw);
+  }
+  RgbaImage art;
+  if(!decodePng(raw,art)){ c.failed=true; return false; }
+  RgbaImage logo; std::string logoBytes;
+  if(coverChoiceSystem_>=0&&
+     coverChoiceSystem_<(int)retroTab_.size()){
+    const RetroTabSystem& rs=retroTab_[coverChoiceSystem_];
+    if(readAlias(files_,rs.titlePath,logoBytes))
+      decodePng(logoBytes,logo);
+    if(!logo.valid())
+      for(const std::string& d:salviaAssetDirs(config_,rs))
+        if(readAlias(files_,d+"\\title.png",logoBytes)&&
+           decodePng(logoBytes,logo)) break;
+  }
+  RgbaImage prev=config_.retroCoverBanner
+      ?composeRetroCover(g.systemId,display,g.name,logo,art):art;
+  if(!files_.writeText(c.previewPath,
+                       encodePng(shrinkPreview(prev)))){
+    c.failed=true; return false;
+  }
+  pngTextureIds_.erase(c.previewPath);
+  c.rawBytes=raw; c.loaded=true;
+  coverChoiceStatus_="";
+  return true;
 }
 bool App::coverChoiceFrame(const PadState& e){
   if(!coverChoiceOpen_) return false;
@@ -202,11 +275,15 @@ bool App::coverChoiceFrame(const PadState& e){
     coverChoiceField_=(coverChoiceField_+count-1)%count;
   if(e.right&&count)
     coverChoiceField_=(coverChoiceField_+1)%count;
+  // So a focada baixa; vizinha so quando navegar ate ela.
+  if(count&&!coverChoices_[coverChoiceField_].loaded&&
+     !coverChoices_[coverChoiceField_].failed)
+    loadCoverChoice(coverChoiceField_);
   if(e.b){  // volta ao modal do jogo, capa atual mantida
     coverChoiceOpen_=false; gameModalOpen_=true;
     return true;
   }
-  if(e.a&&count){
+  if(e.a&&count&&coverChoices_[coverChoiceField_].loaded){
     const CoverChoice& c=coverChoices_[coverChoiceField_];
     char tid[16];
     const Game& g=coverChoiceTarget_;
@@ -273,12 +350,20 @@ void App::drawCoverChoice(QuadBatcher& batch){
       if(count==1&&d!=0) continue;
       float cw=d==0?300:190, ch=cw*600.0f/424.0f;
       float cx=x+w/2-cw/2+d*330, cy=y+110+(424-ch)/2;
-      int tw=0,thh=0;
-      int tex=pngTexture(coverChoices_[i].previewPath,tw,thh);
       batch.solid({cx-4,cy-4,cw+8,ch+8},
           d==0?0xFFFFFFFFu:0xFF3A4A5Au,6);
-      if(tex>=0) batch.image({cx,cy,cw,ch},tex,{0,0,1,1},
-                             d==0?1.0f:0.55f);
+      if(coverChoices_[i].loaded){
+        int tw=0,thh=0;
+        int tex=pngTexture(coverChoices_[i].previewPath,tw,thh);
+        if(tex>=0) batch.image({cx,cy,cw,ch},tex,{0,0,1,1},
+                               d==0?1.0f:0.55f);
+      } else {
+        batch.solid({cx,cy,cw,ch},0xFF22303Eu,4);
+        drawTextQuads(batch,assets_.font(),15,
+            coverChoices_[i].failed?"sem capa"
+            :d==0?"baixando...":"direita p/ baixar",
+            cx+16,cy+ch/2,0xFF8FA3B8u,fontTextureId_);
+      }
     }
     const CoverChoice& c=coverChoices_[coverChoiceField_];
     std::string label=std::to_string(coverChoiceField_+1)+"/"+

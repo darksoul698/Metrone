@@ -1,6 +1,8 @@
 #include "retro/systems.h"
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdio>
 #include <map>
 namespace metrone {
 // Pastas/cores: instalacao real do dono (Hdd1:\Apps\Salvia360,
@@ -69,14 +71,14 @@ const std::vector<RetroSystem>& retroSystems(){
     {"iso","chd","bin","cue","m3u","img","mdf","pbp","cbn"},
     "homebrew",0xFF37474Fu,"psx","4:3","320x240","CD",
     "triangulo circulo X quadrado L1 L2 R1 R2 Start Select",
-    "PCSX-ReARMed"},
+    "PCSXR-360"},
    {"3do","3DO","The 3DO Company - 3DO","3dox.xex",
     {"iso","bin","cue","chd"},"homebrew",0xFF4E342Eu,"3do","4:3",
     "320x240","CD","A B C P X L R","3DOx"},
    {"fbneo","Arcade FBNeo","FBNeo - Arcade Games",
     "mame-2003-plus.xex",{"zip","7z","cue","ccd","chd"},"homebrew",
     0xFFF9A825u,"fbneo","4:3","variavel","placa arcade",
-    "1-6 botoes Start Coin","FBNeo"},
+    "1-6 botoes Start Coin","FinalBurn Neo"},
    {"mame2003","M.A.M.E.","MAME","mame-2003-plus.xex",{"zip"},
     "homebrew",0xFFEF6C00u,"mame2003","4:3","variavel",
     "placa arcade","1-6 botoes Start Coin","MAME 2003-Plus"},
@@ -163,6 +165,42 @@ const std::vector<RetroSystem>& retroSystems(){
     "4:3","320x224","placa arcade","volante + pedais","Cannonball"},
   };
   return t;
+}
+std::string retroCartSizeLabel(const std::string& systemId,
+                               std::uint64_t sizeBytes){
+  if(sizeBytes==0) return "";
+  std::uint64_t bytes=sizeBytes;
+  if(bytes>512&&bytes%1024==512) bytes-=512;  // header copiador
+  const RetroSystem* sys=findRetroSystem(systemId);
+  bool cartridge=sys&&(sys->media.find("cartucho")!=
+      std::string::npos||sys->media=="HuCard");
+  char buf[32];
+  if(cartridge){
+    double mbit=(double)bytes*8.0/1048576.0;
+    if(mbit>=0.95){
+      double rounded=std::round(mbit*2.0)/2.0;
+      if(rounded==std::floor(rounded))
+        std::snprintf(buf,sizeof buf,"%d MEGA",(int)rounded);
+      else
+        std::snprintf(buf,sizeof buf,"%.1f MEGA",rounded);
+      return buf;
+    }
+    std::snprintf(buf,sizeof buf,"%llu KB",
+                  (unsigned long long)std::llround(
+                      (double)bytes/1024.0));
+    return buf;
+  }
+  if(bytes>=1048576){
+    double mb=(double)bytes/1048576.0;
+    if(mb>=100||mb==std::floor(mb))
+      std::snprintf(buf,sizeof buf,"%d MB",(int)std::llround(mb));
+    else std::snprintf(buf,sizeof buf,"%.1f MB",mb);
+    return buf;
+  }
+  std::snprintf(buf,sizeof buf,"%llu KB",
+                (unsigned long long)std::llround(
+                    (double)bytes/1024.0));
+  return buf;
 }
 std::string retroFormatLine(const RetroSystem& s){
   return s.aspect+" - "+s.resolution+" - "+s.media+" - "+s.buttons;

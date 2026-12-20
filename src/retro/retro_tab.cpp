@@ -6,6 +6,7 @@
 #include <sstream>
 #include "retro/autoboot.h"
 #include "retro/cover_gen.h"
+#include "retro/cheats.h"
 namespace metrone {
 static std::string trim2(const std::string& s){
   size_t a=0,b=s.size();
@@ -117,13 +118,53 @@ static std::string joinWin(const std::string& a,
   char last=a.back();
   return (last=='\\'||last=='/')?a+b:a+"\\"+b;
 }
-// assets= pode ser relativo a pasta do Salvia (assets\snes) ou
-// absoluto; idem title_bkg_assets=/music_file=.
+// assets= pode ser relativo a pasta do Salvia (assets\snes),
+// absoluto, game:\assets\snes (game: = pasta do Salvia, nao a
+// nossa), .\assets\snes ou PELADO (assets=mame). Idem
+// title_bkg_assets=/music_file=. Barra normal vira invertida.
 static std::string resolveSalviaPath(const Config& cfg,
-                                     const std::string& p){
+                                     const std::string& raw){
+  std::string p=trim2(raw);
   if(p.empty()) return p;
-  if(p.find(':')!=std::string::npos) return p;  // Hdd:\, game:\...
+  for(char& c:p) if(c=='/') c='\\';
+  std::string low=lower2(p);
+  if(low.rfind("game:",0)==0){
+    p=p.substr(5);
+    size_t a=p.find_first_not_of("\\");
+    p=a==std::string::npos?"":p.substr(a);
+    return joinWin(cfg.retroCoresDir,p);
+  }
+  if(p.find(':')!=std::string::npos) return p;  // Hdd:\, Usb0:\
+  if(p.rfind(".\\",0)==0) p=p.substr(2);
+  if(p.find('\\')==std::string::npos)
+    p="assets\\"+p;  // pelado: assets=mame -> assets\mame
   return joinWin(cfg.retroCoresDir,p);
+}
+std::vector<std::string> salviaAssetDirs(
+    const Config& cfg,const RetroTabSystem& sys){
+  std::vector<std::string> out;
+  auto add=[&](const std::string& d){
+    if(!d.empty()&&std::find(out.begin(),out.end(),d)==out.end())
+      out.push_back(d); };
+  add(sys.assetsDir); add(sys.titleBkgDir);
+  std::string base=joinWin(cfg.retroCoresDir,"assets");
+  add(joinWin(base,sys.id));
+  add(joinWin(base,retroRomFolder(sys.id)));
+  static const std::map<std::string,std::vector<std::string>>
+      kAliases={{"genesis",{"megadrive","mega-drive"}},
+        {"sms",{"mastersystem","master-system"}},
+        {"psx",{"playstation","ps1"}},
+        {"snes",{"superfamicom","super-nintendo"}},
+        {"nes",{"famicom"}},{"gb",{"gameboy","gbc"}},
+        {"gba",{"gameboyadvance"}},{"n64",{"nintendo64"}},
+        {"megacd",{"segacd","mega-cd"}},
+        {"fbneo",{"mame","fbn","arcade"}},
+        {"arcade",{"mame","fbn","fbneo"}},
+        {"mame2003",{"mame","fbn"}},{"neogeo",{"mame","fbn"}}};
+  auto al=kAliases.find(sys.id);
+  if(al!=kAliases.end())
+    for(const std::string& a:al->second) add(joinWin(base,a));
+  return out;
 }
 std::string salviaBoxArtPath(const std::string& assetsDir,
                              const std::string& romFileName){
@@ -173,12 +214,33 @@ void applySalviaConfigs(std::vector<RetroTabSystem>& tab,
       std::string assets=resolveSalviaPath(cfg,match->assets);
       std::string titleDir=match->titleBkgAssets.empty()?assets
         :resolveSalviaPath(cfg,match->titleBkgAssets);
+      sys.titleBkgDir=titleDir;
+      // assetsDir = 1a pasta que TEM arte do scraper (images.bin
+      // ou title.png); assets= pode apontar p/ pasta vazia e a
+      // arte morar no title_bkg_assets= (fbneo/mame/fbn).
       sys.assetsDir=assets;
+      {
+        RetroTabSystem probe=sys; probe.assetsDir=assets;
+        for(const std::string& d:salviaAssetDirs(cfg,probe))
+          if(has(joinWin(d,"images.bin"))||
+             has(joinWin(d,"title.png"))){
+            sys.assetsDir=d; break; }
+      }
       sys.titlePath=joinWin(titleDir,"title.png");
+      if(!has(sys.titlePath))
+        sys.titlePath=joinWin(sys.assetsDir,"title.png");
       sys.backgroundPath=joinWin(titleDir,"background.jpg");
       sys.hasTitle=has(sys.titlePath);
       sys.hasBackground=has(sys.backgroundPath);
-      sys.hasPackedArt=has(joinWin(assets,"images.bin"));
+      sys.hasPackedArt=false;
+      for(const std::string& d:salviaAssetDirs(cfg,sys))
+        if(has(joinWin(d,"images.bin"))){
+          sys.hasPackedArt=true; break; }
+      std::printf("metrone: salvia %s assets=%s title_bkg=%s "
+                  "escolhida=%s images.bin=%s\n",sys.id.c_str(),
+                  assets.c_str(),titleDir.c_str(),
+                  sys.assetsDir.c_str(),
+                  sys.hasPackedArt?"sim":"nao");
       sys.musicFile=resolveSalviaPath(cfg,match->musicFile);
     }
     for(auto& g:sys.games){
@@ -199,10 +261,10 @@ void applySalviaConfigs(std::vector<RetroTabSystem>& tab,
       g.hasSave=has(joinWin(joinWin(data,"saves"),stem+".srm"));
       g.hasState=has(joinWin(joinWin(data,"states"),
                              stem+".state"));
-      if(rs&&!rs->coreName.empty())
-        g.hasCheat=has(joinWin(joinWin(joinWin(data,"cheats"),
-                                       rs->coreName),
-                               stem+".cht"));
+      g.hasCheat=false;
+      for(const std::string& c:
+            cheatFileCandidates(cfg,g,sys.coreFile))
+        if(has(c)){ g.hasCheat=true; break; }
       std::string romDir=g.path.substr(
           0,g.path.size()-romFile.size());
       g.hasOpt=has(romDir+stem+".opt");
@@ -409,26 +471,7 @@ static bool findSalviaArt(IStateFiles& files,const Config& cfg,
   for(const char* reg:{" (USA)"," (USA, Europe)"," (Europe)",
                        " (World)"," (Japan)"," (Brazil)"}){
     add(stem+reg); add(game.name+reg); }
-  std::vector<std::string> dirs;
-  auto addDir=[&](const std::string& d){
-    if(!d.empty()&&std::find(dirs.begin(),dirs.end(),d)==dirs.end())
-      dirs.push_back(d); };
-  addDir(sys.assetsDir);
-  addDir(cfg.retroCoresDir+"\\assets\\"+game.systemId);
-  addDir(cfg.retroCoresDir+"\\assets\\"+
-         retroRomFolder(game.systemId));
-  static const std::map<std::string,std::vector<std::string>>
-      kAssetAliases={{"genesis",{"megadrive","mega-drive"}},
-        {"sms",{"mastersystem","master-system"}},
-        {"psx",{"playstation","ps1"}},
-        {"snes",{"superfamicom","super-nintendo"}},
-        {"nes",{"famicom"}},{"gb",{"gameboy","gbc"}},
-        {"gba",{"gameboyadvance"}},{"n64",{"nintendo64"}},
-        {"megacd",{"segacd","mega-cd"}}};
-  auto al=kAssetAliases.find(game.systemId);
-  if(al!=kAssetAliases.end())
-    for(const std::string& a:al->second)
-      addDir(cfg.retroCoresDir+"\\assets\\"+a);
+  std::vector<std::string> dirs=salviaAssetDirs(cfg,sys);
   std::printf("metrone: arte busca jogo=%s rom=%s sistema=%s "
               "assetsDir=%s\n",game.name.c_str(),romFile.c_str(),
               game.systemId.c_str(),

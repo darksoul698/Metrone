@@ -93,13 +93,53 @@ std::string setCheatEnabled(const std::string& text,int index,
   return out;
 }
 std::string cheatFilePath(const Config& cfg,const Game& game){
+  auto c=cheatFileCandidates(cfg,game);
+  return c.empty()?"":c[0];
+}
+std::vector<std::string> cheatFileCandidates(
+    const Config& cfg,const Game& game,
+    const std::string& coreFile){
+  std::vector<std::string> out;
+  if(game.path.empty()) return out;
   const RetroSystem* rs=findRetroSystem(game.systemId);
-  if(!rs||rs->coreName.empty()||game.path.empty()) return "";
   std::string dir=cfg.retroCoresDir;
   while(!dir.empty()&&(dir.back()=='\\'||dir.back()=='/'))
     dir.pop_back();
-  return dir+"\\data\\cheats\\"+rs->coreName+"\\"+
-         fileStem(game.path)+".cht";
+  auto add=[&](const std::string& p){
+    if(!p.empty()&&std::find(out.begin(),out.end(),p)==out.end())
+      out.push_back(p); };
+  std::vector<std::string> cores,names;
+  auto addTo=[&](std::vector<std::string>& v,const std::string& x){
+    if(!x.empty()&&std::find(v.begin(),v.end(),x)==v.end())
+      v.push_back(x); };
+  if(rs){ addTo(cores,rs->coreName);
+          addTo(cores,fileStem(rs->defaultCore)); }
+  // library_name exato de builds conhecidos (Salvia): a pasta
+  // data/cheats/<library_name> e a mesma dos saves.
+  if(game.systemId=="fbneo"||game.systemId=="neogeo"||
+     game.systemId=="msx"||game.systemId=="spectrum")
+    addTo(cores,"FinalBurn Neo"); addTo(cores,"FBNeo");
+  if(game.systemId=="psx") addTo(cores,"PCSXR-360");
+  if(game.systemId=="arcade"||game.systemId=="mame2003")
+    addTo(cores,"MAME 2003-Plus");
+  addTo(cores,fileStem(coreFile));
+  addTo(cores,game.systemId);
+  if(rs) addTo(cores,rs->romFolder);
+  std::string stem=fileStem(game.path);
+  addTo(names,stem); addTo(names,game.name);
+  for(const char* r:{" (USA)"," (USA, Europe)"," (Europe)",
+                     " (Brazil)"," (World)"," (Japan)"}){
+    addTo(names,stem+r); addTo(names,game.name+r); }
+  // Ordem: caminho documentado primeiro, variantes depois.
+  for(const std::string& core:cores)
+    for(const std::string& n:names)
+      add(dir+"\\data\\cheats\\"+core+"\\"+n+".cht");
+  for(const std::string& n:names){
+    add(dir+"\\data\\cheats\\"+n+".cht");
+    add(dir+"\\cheats\\"+n+".cht");
+    add(dir+"\\system\\cheats\\"+n+".cht");
+  }
+  return out;
 }
 int cheatsEnabledCount(const std::vector<CheatEntry>& cheats){
   int n=0;

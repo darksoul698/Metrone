@@ -96,12 +96,12 @@ static std::string normArtName(std::string s){
   return out;
 }
 static bool extractPackedArt(IStateFiles& files,
-                             const RetroTabSystem& sys,
+                             const std::string& assetsDir,
                              const Game& game,
                              const std::string& dest){
-  if(sys.assetsDir.empty()) return false;
+  if(assetsDir.empty()) return false;
   std::string bytes;
-  if(!readAlias(files,joinWin(sys.assetsDir,"images.bin"),bytes))
+  if(!readAlias(files,joinWin(assetsDir,"images.bin"),bytes))
     return false;
   auto u32=[&](size_t o){
     return (std::uint32_t)(std::uint8_t)bytes[o]|
@@ -257,8 +257,11 @@ void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
           std::string("cache\\capa-escolhida\\")+tid+".txt"));
       if(cover.empty()&&chosen&&existsAlias(files,downloaded))
         cover=downloaded;
-      // 2) Arte do Salvia solta (box2d/cart/snap, variantes).
-      if(cover.empty()&&!sys.assetsDir.empty()){
+      // 2) Arte do Salvia solta (box2d/cart/snap, variantes) em
+      //    QUALQUER pasta candidata (assets=/title_bkg_assets=/
+      //    assets/<sistema|apelido|mame|fbn>), nao so assetsDir.
+      std::vector<std::string> assetDirs=salviaAssetDirs(cfg,sys);
+      if(cover.empty()){
         std::vector<std::string> names{stem,g.name};
         for(const char* reg:{" (USA)"," (USA, Europe)",
                               " (Europe)"," (World)"," (Japan)",
@@ -268,23 +271,30 @@ void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
         }
         for(const char* kind:{"box2d","cart","cartridge",
                                "box3d","snap","snaptit"}){
-          for(const std::string& n:names){
-            std::string p=joinWin(joinWin(sys.assetsDir,kind),
-                                  n+".png");
-            if(existsAlias(files,p)){ cover=p; break; }
+          for(const std::string& d:assetDirs){
+            for(const std::string& n:names){
+              std::string p=joinWin(joinWin(d,kind),n+".png");
+              if(existsAlias(files,p)){ cover=p; break; }
+            }
+            if(!cover.empty()) break;
           }
           if(!cover.empty()) break;
         }
       }
-      // 3) Arte empacotada no images.bin: extrai p/ o cache.
-      if(cover.empty()&&sys.hasPackedArt){
+      // 3) Arte empacotada no images.bin de qualquer candidata:
+      //    extrai p/ o cache. Nao depende da flag hasPackedArt
+      //    do indice (scraper pode ter rodado depois da varredura).
+      if(cover.empty()){
         std::string dest=paths.join(
             std::string("cache\\arte\\")+tid+".png");
         if(existsAlias(files,dest)) cover=dest;
-        else {
+        else for(const std::string& d:assetDirs){
+          if(!existsAlias(files,joinWin(d,"images.bin")))
+            continue;
           files.ensureDir(paths.cacheDir());
           files.ensureDir(paths.join("cache\\arte"));
-          if(extractPackedArt(files,sys,g,dest)) cover=dest;
+          if(extractPackedArt(files,d,g,dest)){
+            cover=dest; sys.hasPackedArt=true; break; }
         }
       }
       // 4) Arte baixada do libretro (cache por TitleID).
@@ -607,6 +617,15 @@ RetroLibraryLoadResult loadRetroLibrary(
   auto exists=[&](const std::string& alias){
     return existsAlias(files,alias); };
   applySalviaConfigs(r.systems,cfg,emus,exists);
+  for(RetroScanDiag& d:diags)
+    for(const RetroTabSystem& sys:r.systems)
+      if(sys.id==d.id){
+        d.assetsDir=sys.assetsDir;
+        d.packedArt=sys.hasPackedArt;
+        d.cheatGames=0;
+        for(const Game& g:sys.games)
+          if(g.hasCheat) d.cheatGames++;
+      }
   // Capa conhecida de carga anterior nao se perde na revarredura.
   for(RetroTabSystem& s:r.systems)
     for(Game& g:s.games){

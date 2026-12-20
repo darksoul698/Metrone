@@ -574,12 +574,62 @@ int main(){
   CHECK(translateCheatDesc("Moon Jump")=="Pulo lunar");
   CHECK(translateCheatDesc("Codigo XYZ do autor")==
         "Codigo XYZ do autor");  // sem traducao: original
+  // Selo de tamanho da epoca (megabits nas caixas).
+  CHECK(retroCartSizeLabel("genesis",2u<<20)=="16 MEGA");
+  CHECK(retroCartSizeLabel("genesis",1u<<20)=="8 MEGA");
+  CHECK(retroCartSizeLabel("snes",(4u<<20)+512)=="32 MEGA");
+  CHECK(retroCartSizeLabel("nes",256u<<10)=="2 MEGA");
+  CHECK(retroCartSizeLabel("gb",32u<<10)=="32 KB");
+  CHECK(retroCartSizeLabel("psx",650ull<<20)=="650 MB");
+  CHECK(retroCartSizeLabel("genesis",0).empty());
   Game vectCheat; vectCheat.platform=Platform::Retro;
   vectCheat.systemId="genesis";
   vectCheat.path="Hdd1:/Apps/Salvia360/roms/Genesis/Vectorman.SMD";
   Config cheatCfg;
   CHECK(cheatFilePath(cheatCfg,vectCheat)=="Hdd1:/Apps/Salvia360"
         "\\data\\cheats\\Genesis Plus GX\\Vectorman.cht");
+  // Candidatos .cht: core executavel, sistema e nome com regiao.
+  {
+    auto cands=cheatFileCandidates(cheatCfg,vectCheat,
+                                   "Genesis-Plus-GX.xex");
+    auto has=[&](const std::string& sub){
+      for(const auto& c:cands)
+        if(c.find(sub)!=std::string::npos) return true;
+      return false; };
+    CHECK(has("data\\cheats\\Genesis-Plus-GX\\Vectorman.cht"));
+    CHECK(has("data\\cheats\\genesis\\Vectorman.cht"));
+    CHECK(has("Genesis Plus GX\\Vectorman (USA).cht"));
+    CHECK(cands[0]==cheatFilePath(cheatCfg,vectCheat));
+  }
+  // Assets do scraper: assets= pelado/game:\ e arte no
+  // title_bkg_assets= (fbneo: assets\mame x assets\fbn).
+  {
+    std::vector<RetroTabSystem> fbTab(1);
+    fbTab[0].id="fbneo"; fbTab[0].display="Arcade FBNeo";
+    Game sf; sf.name="Street Fighter II"; sf.systemId="fbneo";
+    sf.path="Hdd1:/Apps/Salvia360/roms/arcade/sf2.zip";
+    fbTab[0].games.push_back(sf);
+    SalviaEmuConfig fb=parseSalviaEmuConfig("fbneo",
+        "name=Final Burn\nexecutable=fbneo.xex;fbanext.xex\n"
+        "rom_directory=fbneo\nassets=mame\n"
+        "title_bkg_assets=game:\\assets\\fbn\n");
+    Config fbCfg;
+    applySalviaConfigs(fbTab,fbCfg,{fb},
+        [](const std::string& p){
+          return p.find("assets\\fbn\\images.bin")!=
+                     std::string::npos||
+                 p.find("data\\cheats\\FBNeo\\sf2.cht")!=
+                     std::string::npos; });
+    CHECK(fbTab[0].hasPackedArt);
+    CHECK(fbTab[0].assetsDir.find("assets\\fbn")!=
+          std::string::npos);
+    CHECK(fbTab[0].games[0].hasCheat);
+    auto dirs=salviaAssetDirs(fbCfg,fbTab[0]);
+    bool hasMame=false;
+    for(const auto& d:dirs)
+      if(d.find("assets\\mame")!=std::string::npos) hasMame=true;
+    CHECK(hasMame);
+  }
   // Biblioteca automatica: salvia.cfg + config/<emu>.cfg mandam,
   // ROMs listadas da pasta, biblioteca.txt so complemento.
   {
