@@ -134,6 +134,30 @@ int main(){
   FakeHttp dead; FakeFiles files2;
   LibretroArtResult r3=downloadLibretroArt(dead,files2,paths,g);
   CHECK(!r3.ok&&r3.coverPath.empty());
+  // Fundo sob demanda: snaps pelo nome, cache fundos/<tid>.png,
+  // 2a vez sem rede; sem arte grava cache de falha.
+  {
+    FakeHttp h2; FakeFiles f2;
+    for(auto& x:libretroThumbUrls("Sega - Mega Drive - Genesis",
+                                  "Named_Snaps",names))
+      h2.routes[x]=png();
+    LibretroArtResult bg=downloadLibretroBackground(
+        h2,f2,paths,g);
+    CHECK(bg.ok&&bg.backgroundPath.find("fundos")!=
+          std::string::npos);
+    int c2=h2.calls;
+    LibretroArtResult bg2=downloadLibretroBackground(
+        h2,f2,paths,g);
+    CHECK(bg2.ok&&h2.calls==c2);
+    FakeHttp dead2; FakeFiles f3;
+    LibretroArtResult bg3=downloadLibretroBackground(
+        dead2,f3,paths,g);
+    CHECK(!bg3.ok&&bg3.backgroundPath.empty());
+    int c3=dead2.calls;
+    LibretroArtResult bg4=downloadLibretroBackground(
+        dead2,f3,paths,g);
+    CHECK(!bg4.ok&&dead2.calls==c3);  // cache de falha
+  }
   if(failures){ std::printf("%d falha(s)\n",failures); return 1; }
   std::printf("test_net OK\n");
   return 0;

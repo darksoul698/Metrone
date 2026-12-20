@@ -95,22 +95,26 @@ static std::string normArtName(std::string s){
   for(char c:s) if(std::isalnum((unsigned char)c)) out+=c;
   return out;
 }
-static bool extractPackedArt(IStateFiles& files,
-                             const std::string& assetsDir,
-                             const Game& game,
-                             const std::string& dest){
-  if(assetsDir.empty()) return false;
+// kinds/destBase: capa usa box2d/cart/snap -> dest .png; fundo
+// usa background/fanart/snap/snaptit -> destBase + extensao real
+// (scraper grava background/fanart em JPG). Retorna o caminho
+// gravado ou "".
+static std::string extractPackedArtKinds(
+    IStateFiles& files,const std::string& assetsDir,
+    const Game& game,const std::string& destBase,
+    const std::vector<const char*>& kinds){
+  if(assetsDir.empty()) return "";
   std::string bytes;
   if(!readAlias(files,joinWin(assetsDir,"images.bin"),bytes))
-    return false;
+    return "";
   auto u32=[&](size_t o){
     return (std::uint32_t)(std::uint8_t)bytes[o]|
       ((std::uint32_t)(std::uint8_t)bytes[o+1]<<8)|
       ((std::uint32_t)(std::uint8_t)bytes[o+2]<<16)|
       ((std::uint32_t)(std::uint8_t)bytes[o+3]<<24); };
-  if(bytes.size()<16||u32(0)!=0x46474B50u) return false;
+  if(bytes.size()<16||u32(0)!=0x46474B50u) return "";
   size_t idx=u32(bytes.size()-4);
-  if(idx+4>bytes.size()) return false;
+  if(idx+4>bytes.size()) return "";
   std::string stem=fileStem(lastComponent(game.path));
   std::vector<std::string> names{stem,game.name};
   for(const char* reg:{" (USA)"," (USA, Europe)"," (Europe)",
@@ -133,8 +137,7 @@ static bool extractPackedArt(IStateFiles& files,
     e.off=u64(o); e.size=u64(o+8); o+=16;
     entries.push_back(e);
   }
-  for(const char* kind:{"box2d","cart","cartridge","box3d",
-                         "snap","snaptit"}){
+  for(const char* kind:kinds){
     for(const Entry& e:entries){
       std::string norm=e.name;
       for(char& c:norm) if(c=='/') c='\\';
@@ -152,13 +155,27 @@ static bool extractPackedArt(IStateFiles& files,
       std::string data=bytes.substr((size_t)(8+e.off),
                                     (size_t)e.size);
       static const char sig[8]={(char)0x89,'P','N','G',13,10,26,10};
-      if(data.compare(0,8,sig,8)!=0) continue;
+      bool png=data.compare(0,8,sig,8)==0;
+      bool jpg=(unsigned char)data[0]==0xFF&&
+               (unsigned char)data[1]==0xD8;
+      if(!png&&!jpg) continue;
+      std::string dest=destBase+(png?".png":".jpg");
       std::printf("metrone: arte %s do images.bin -> %s\n",
                   kind,dest.c_str());
-      return files.writeText(dest,data);
+      return files.writeText(dest,data)?dest:"";
     }
   }
-  return false;
+  return "";
+}
+static bool extractPackedArt(IStateFiles& files,
+                             const std::string& assetsDir,
+                             const Game& game,
+                             const std::string& dest){
+  std::string base=dest;
+  if(base.size()>4) base=base.substr(0,base.size()-4);
+  return extractPackedArtKinds(files,assetsDir,game,base,
+      {"box2d","cart","cartridge","box3d","snap","snaptit"})==
+      dest;
 }
 
 // Capa COM faixa gravada p/ todo jogo com arte (bug 2026-12-19
@@ -313,11 +330,70 @@ void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
       }
       g.coverPath=cover;
       g.hasCover=!cover.empty();
-      std::string bg=paths.join(std::string("fundos\\")+tid+".png");
-      if(existsAlias(files,bg)){
-        g.backgroundPath=bg; g.hasBackground=true;
-      } else if(!existsAlias(files,g.backgroundPath)){
-        g.backgroundPath.clear(); g.hasBackground=false;
+      // Fundo 720p (dono 2026-12-19: "o scraper tem
+      // background"): background/fanart do scraper PRIMEIRO
+      // (solto ou images.bin, PNG/JPG), snap/titulo depois,
+      // libretro so se o scraper nao tiver (cache fundos\).
+      // Escolha manual no modal manda sobre tudo.
+      {
+        std::string bgCache=paths.join(
+            std::string("fundos\\")+tid+".png");
+        bool bgChosen=existsAlias(files,paths.join(
+            std::string("cache\\fundo-escolhido\\")+tid+".txt"));
+        std::string bg;
+        if(bgChosen&&existsAlias(files,bgCache)) bg=bgCache;
+        std::vector<std::string> names{stem,g.name};
+        for(const char* reg:{" (Brazil)"," (USA)",
+                              " (USA, Europe)"," (Europe)",
+                              " (World)"," (Japan)"}){
+          names.push_back(stem+reg);
+          names.push_back(g.name+reg);
+        }
+        if(bg.empty())
+          for(const char* kind:{"background","fanart",
+                                 "backgrounds","fanarts",
+                                 "wallpaper","snap","snaptit"}){
+            for(const std::string& d:assetDirs){
+              for(const std::string& n:names)
+                for(const char* ext:{".png",".jpg",".jpeg"}){
+                  std::string p=joinWin(joinWin(d,kind),n+ext);
+                  if(existsAlias(files,p)){ bg=p; break; }
+                }
+              if(!bg.empty()) break;
+            }
+            if(!bg.empty()) break;
+          }
+        if(bg.empty()){
+          std::string destBase=paths.join(
+              std::string("cache\\fundos-scraper\\")+tid);
+          for(const char* ext:{".png",".jpg"})
+            if(existsAlias(files,destBase+ext)){
+              bg=destBase+ext; break; }
+          if(bg.empty())
+            for(const std::string& d:assetDirs){
+              if(!existsAlias(files,joinWin(d,"images.bin")))
+                continue;
+              files.ensureDir(paths.cacheDir());
+              files.ensureDir(paths.join("cache\\fundos-scraper"));
+              bg=extractPackedArtKinds(files,d,g,destBase,
+                  {"background","fanart","backgrounds",
+                   "fanarts","wallpaper","snap","snaptit"});
+              if(!bg.empty()){ sys.hasPackedArt=true; break; }
+            }
+        }
+        if(bg.empty()&&existsAlias(files,bgCache)) bg=bgCache;
+        if(bg.empty()&&existsAlias(files,g.backgroundPath))
+          bg=g.backgroundPath;
+        // Ultimo recurso: background.jpg do sistema (assets).
+        bool bgFallback=false;
+        if(bg.empty()&&existsAlias(files,sys.backgroundPath)){
+          bg=sys.backgroundPath; bgFallback=true; }
+        if(bg!=g.backgroundPath&&!bg.empty())
+          std::printf("metrone: fundo %s -> %s\n",
+                      g.name.c_str(),bg.c_str());
+        g.backgroundPath=bg;
+        g.hasBackground=!bg.empty();
+        g.backgroundFallback=bgFallback;
       }
       if(!existsAlias(files,g.cartPath)){
         g.cartPath.clear(); g.hasCart=false;

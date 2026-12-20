@@ -35,7 +35,7 @@ set(PORTABLE_SOURCES
   src/retro/autoboot.cpp src/retro/retro_tab.cpp
   src/retro/library_scan.cpp src/retro/library_diag.cpp
   src/retro/library_index.cpp
-  src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/rom_id.cpp src/retro/cheats.cpp
+  src/retro/png_min.cpp src/retro/jpeg_min.cpp src/retro/cover_gen.cpp src/retro/rom_id.cpp src/retro/cheats.cpp
   src/paths/state.cpp
   src/app/app.cpp src/app/library_screen.cpp
   src/app/library_refresh.cpp src/app/cover_choice.cpp)

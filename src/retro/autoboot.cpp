@@ -382,13 +382,36 @@ std::string raCfgLines(const std::string& user,
 }
 RetroLaunchPlan buildRetroLaunchPlan(const Config& cfg,
     const Game& game,const RetroGameOptions& options,
-    const ReturnMarker& marker,const FileExists& exists){
+    const ReturnMarker& marker,const FileExists& exists,
+    const std::string& runnerOverride){
   RetroLaunchPlan p;
   p.useAutoboot=cfg.retroAutoboot;
-  // Runner/ROM podem estar em outro dispositivo que o configurado
-  // (Salvia no USB, config dizendo Hdd1:): resolve antes de gravar.
-  p.runnerPath=resolveDevicePath(
-      resolveRunnerPath(cfg,game.systemId),exists);
+  // Runner: executable= do cfg do Salvia primeiro (bug SNES
+  // 2026-12-19: direto no Salvia abria, pelo Metrone dava erro
+  // de ROM -- lancavamos o core da tabela, nao o configurado).
+  // Candidato inexistente cai p/ tabela/alternativo conhecido.
+  std::vector<std::string> runnerCands;
+  auto addRunner=[&](const std::string& name){
+    if(name.empty()) return;
+    std::string full=(name.find('/')!=std::string::npos||
+        name.find('\\')!=std::string::npos||
+        name.find(':')!=std::string::npos)
+        ?name:joinPath(cfg.retroCoresDir,name);
+    if(std::find(runnerCands.begin(),runnerCands.end(),full)==
+       runnerCands.end()) runnerCands.push_back(full);
+  };
+  addRunner(runnerOverride);
+  addRunner(resolveRunnerPath(cfg,game.systemId));
+  if(game.systemId=="snes"){
+    addRunner("Snes9x2010.xex");
+    addRunner("Snes9x.xex");
+  }
+  p.runnerPath=resolveDevicePath(runnerCands[0],exists);
+  if(exists)
+    for(const std::string& cand:runnerCands){
+      std::string dev=resolveDevicePath(cand,exists);
+      if(exists(dev)){ p.runnerPath=dev; break; }
+    }
   std::string romPath=resolveDevicePath(game.path,exists);
   // autoboot.ini ao lado do runner ENCONTRADO, nao do configurado.
   size_t slash=p.runnerPath.find_last_of("/\\");

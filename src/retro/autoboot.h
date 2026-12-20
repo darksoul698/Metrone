@@ -125,10 +125,14 @@ struct RetroLaunchPlan {
   std::string returnMarkerText;  // retorno.txt da dash
   std::string salviaCfgFile, salviaCfgText;  // vazio = nao mexer
 };
+// runnerOverride: executable= do config/<emu>.cfg do Salvia
+// (o core que abre direto la; ex. Snes9x2010.xex). Sem ele vale
+// a tabela; candidato que nao existe cai p/ o proximo.
 RetroLaunchPlan buildRetroLaunchPlan(const Config& cfg,
     const Game& game,const RetroGameOptions& options,
     const ReturnMarker& marker,
-    const FileExists& exists=FileExists{});
+    const FileExists& exists=FileExists{},
+    const std::string& runnerOverride="");
 // Grava autoboot.ini + retorno.txt (+ .cfg mesclado) atras da
 // interface de arquivos. false = nao lancar (falha fechado).
 bool writeRetroLaunchPlan(IStateFiles& files,

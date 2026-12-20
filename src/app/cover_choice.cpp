@@ -8,6 +8,7 @@
 #include "render/text.h"
 #include "retro/cover_gen.h"
 #include "retro/png_min.h"
+#include "retro/jpeg_min.h"
 #include "retro/rom_id.h"
 #include "retro/systems.h"
 #include "ui/icons.h"
@@ -41,6 +42,22 @@ static RgbaImage shrinkPreview(const RgbaImage& in){
   }
   return out;
 }
+static RgbaImage shrinkWide(const RgbaImage& in){
+  if(!in.valid()) return in;
+  // Cover-crop 16:9 + 480x270 (previa do fundo 720p).
+  int cw=in.w,ch=in.h;
+  if(in.w*9>in.h*16) cw=in.h*16/9; else ch=in.w*9/16;
+  int ox=(in.w-cw)/2,oy=(in.h-ch)/2;
+  RgbaImage out; out.w=480; out.h=270;
+  out.px.resize((size_t)out.w*out.h*4);
+  for(int y=0;y<out.h;y++) for(int x=0;x<out.w;x++){
+    const std::uint8_t* sp=&in.px[
+        ((size_t)(oy+y*ch/out.h)*in.w+ox+x*cw/out.w)*4];
+    std::uint8_t* dp=&out.px[((size_t)y*out.w+x)*4];
+    dp[0]=sp[0]; dp[1]=sp[1]; dp[2]=sp[2]; dp[3]=sp[3];
+  }
+  return out;
+}
 static std::string cacheKey(const std::string& s){
   std::string o;
   for(char c:s) o+=std::isalnum((unsigned char)c)?c:'_';
@@ -48,9 +65,17 @@ static std::string cacheKey(const std::string& s){
 }
 void App::openCoverChoice(const Game& g,int retroSystem){
   coverChoiceTarget_=g; coverChoiceSystem_=retroSystem;
-  coverChoiceGame_=g.name; coverChoices_.clear();
-  coverChoiceField_=0; coverChoiceStatus_="";
+  coverChoiceGame_=g.name;
+  coverChoiceMode_=0;  // abre em capa; Y alterna p/ fundo
   coverChoiceOpen_=true;
+  buildCoverChoices();
+}
+void App::buildCoverChoices(){
+  const Game& g=coverChoiceTarget_;
+  int retroSystem=coverChoiceSystem_;
+  bool fundo=coverChoiceMode_==1;
+  coverChoices_.clear();
+  coverChoiceField_=0; coverChoiceStatus_="";
   const RetroSystem* sys=findRetroSystem(g.systemId);
   // 1) CRC e OPCIONAL: so sugere nome canonico se o DAT ja
   // estiver em cache. Nada de baixar DAT nem travar o modal;
@@ -104,13 +129,16 @@ void App::openCoverChoice(const Game& g,int retroSystem){
     for(const CoverChoice& c:coverChoices_)
       if(c.rawBytes==raw) return false;
     RgbaImage art;
-    if(!decodePng(raw,art)) return false;
-    RgbaImage prev=config_.retroCoverBanner
-        ?composeRetroCover(g.systemId,display,g.name,logo,art):art;
+    if(!decodeImageAuto(raw,art)) return false;
+    RgbaImage prev=fundo?shrinkWide(art)
+        :(config_.retroCoverBanner
+        ?composeRetroCover(g.systemId,display,g.name,logo,art)
+        :art);
     std::string path=store_.paths().join(
         "cache\\escolha\\"+std::string(tid)+"-"+
         std::to_string(coverChoices_.size())+".png");
-    if(!files_.writeText(path,encodePng(shrinkPreview(prev))))
+    if(!files_.writeText(path,encodePng(
+            fundo?prev:shrinkPreview(prev))))
       return false;
     pngTextureIds_.erase(path);
     CoverChoice cc; cc.label=label; cc.previewPath=path;
@@ -122,10 +150,19 @@ void App::openCoverChoice(const Game& g,int retroSystem){
   // (cache\arte), box2d/cart/snap soltos nos assets dele.
   {
     std::string raw;
-    std::string extracted=store_.paths().join(
-        std::string("cache\\arte\\")+tid+".png");
-    if(readAlias(files_,extracted,raw))
-      addCandidate("Scraper/Salvia (images.bin)",raw);
+    if(fundo){
+      for(const char* ext:{".png",".jpg"}){
+        std::string extracted=store_.paths().join(
+            std::string("cache\\fundos-scraper\\")+tid+ext);
+        if(readAlias(files_,extracted,raw))
+          addCandidate("Scraper/Salvia (background)",raw);
+      }
+    } else {
+      std::string extracted=store_.paths().join(
+          std::string("cache\\arte\\")+tid+".png");
+      if(readAlias(files_,extracted,raw))
+        addCandidate("Scraper/Salvia (images.bin)",raw);
+    }
     if(retroSystem>=0&&retroSystem<(int)retroTab_.size()){
       std::string stem=g.path;
       size_t slash=stem.find_last_of("\\/");
@@ -134,16 +171,24 @@ void App::openCoverChoice(const Game& g,int retroSystem){
       if(dot!=std::string::npos) stem=stem.substr(0,dot);
       // Todas as pastas candidatas (assets=/title_bkg_assets=/
       // assets/<sistema|mame|fbn>), box2d/cart primeiro.
+      // Fundo: background/fanart do scraper primeiro (PNG/JPG),
+      // snap/titulo depois. Capa: box2d/cart primeiro.
+      std::vector<const char*> kinds=fundo
+          ?std::vector<const char*>{"background","fanart",
+              "backgrounds","fanarts","wallpaper","snap",
+              "snaptit"}
+          :std::vector<const char*>{"box2d","cart","snap",
+              "snaptit"};
       for(const std::string& assets:
             salviaAssetDirs(config_,retroTab_[retroSystem])){
-        for(const char* kind:{"box2d","cart","snap","snaptit"}){
+        for(const char* kind:kinds){
           for(const std::string& n:{stem,g.name,
-              stem+" (Brazil)",stem+" (USA)",stem+" (Europe)"}){
-            if(readAlias(files_,assets+"\\"+kind+"\\"+n+".png",
-                         raw))
-              addCandidate(std::string("Scraper/Salvia (")+kind+
-                           ")",raw);
-          }
+              stem+" (Brazil)",stem+" (USA)",stem+" (Europe)"})
+            for(const char* ext:{".png",".jpg",".jpeg"})
+              if(readAlias(files_,
+                   assets+"\\"+kind+"\\"+n+ext,raw))
+                addCandidate(std::string("Scraper/Salvia (")+
+                             kind+")",raw);
         }
         if(coverChoices_.size()>=3) break;
       }
@@ -156,9 +201,13 @@ void App::openCoverChoice(const Game& g,int retroSystem){
   // (4 nomes) + tela/titulo (2 cada), host raw primeiro.
   files_.ensureDir(store_.paths().join("cache\\escolha-raw"));
   int added=0;
-  for(const char* kind:{"Named_Boxarts","Named_Snaps",
-                         "Named_Titles"}){
-    int perKind=std::string(kind)=="Named_Boxarts"?4:2;
+  std::vector<const char*> thumbKinds=fundo
+      ?std::vector<const char*>{"Named_Snaps","Named_Titles"}
+      :std::vector<const char*>{"Named_Boxarts","Named_Snaps",
+                                "Named_Titles"};
+  for(const char* kind:thumbKinds){
+    int perKind=fundo?(std::string(kind)=="Named_Snaps"?5:3)
+        :(std::string(kind)=="Named_Boxarts"?4:2);
     int inKind=0;
     for(const std::string& name:names){
       if(added>=8||inKind>=perKind) break;
@@ -185,11 +234,14 @@ void App::openCoverChoice(const Game& g,int retroSystem){
   }
   netStatus_.clear();
   if(coverChoices_.empty())
-    coverChoiceStatus_="Nenhuma capa achada (scraper nem libretro)";
+    coverChoiceStatus_=fundo
+        ?"Nenhum fundo achado (scraper nem libretro)"
+        :"Nenhuma capa achada (scraper nem libretro)";
   else if(!coverChoices_[0].loaded)
     coverChoiceStatus_="Baixando a previa focada...";
-  std::printf("metrone: alterar capa %s: %d candidato(s)\n",
-              g.name.c_str(),(int)coverChoices_.size());
+  std::printf("metrone: alterar %s %s: %d candidato(s)\n",
+              fundo?"fundo":"capa",g.name.c_str(),
+              (int)coverChoices_.size());
 }
 bool App::loadCoverChoice(int index){
   if(index<0||index>=(int)coverChoices_.size()) return false;
@@ -245,7 +297,7 @@ bool App::loadCoverChoice(int index){
     files_.writeText(c.cachePath,raw);
   }
   RgbaImage art;
-  if(!decodePng(raw,art)){ c.failed=true; return false; }
+  if(!decodeImageAuto(raw,art)){ c.failed=true; return false; }
   RgbaImage logo; std::string logoBytes;
   if(coverChoiceSystem_>=0&&
      coverChoiceSystem_<(int)retroTab_.size()){
@@ -257,10 +309,14 @@ bool App::loadCoverChoice(int index){
         if(readAlias(files_,d+"\\title.png",logoBytes)&&
            decodePng(logoBytes,logo)) break;
   }
-  RgbaImage prev=config_.retroCoverBanner
-      ?composeRetroCover(g.systemId,display,g.name,logo,art):art;
+  bool fundo=coverChoiceMode_==1;
+  RgbaImage prev=fundo?shrinkWide(art)
+      :(config_.retroCoverBanner
+      ?composeRetroCover(g.systemId,display,g.name,logo,art)
+      :art);
   if(!files_.writeText(c.previewPath,
-                       encodePng(shrinkPreview(prev)))){
+                       encodePng(fundo?prev
+                                       :shrinkPreview(prev)))){
     c.failed=true; return false;
   }
   pngTextureIds_.erase(c.previewPath);
@@ -270,6 +326,11 @@ bool App::loadCoverChoice(int index){
 }
 bool App::coverChoiceFrame(const PadState& e){
   if(!coverChoiceOpen_) return false;
+  if(e.y){  // Y: capa <-> fundo 720p, candidatos proprios
+    coverChoiceMode_=coverChoiceMode_==1?0:1;
+    buildCoverChoices();
+    return true;
+  }
   int count=(int)coverChoices_.size();
   if(e.left&&count)
     coverChoiceField_=(coverChoiceField_+count-1)%count;
@@ -289,36 +350,55 @@ bool App::coverChoiceFrame(const PadState& e){
     const Game& g=coverChoiceTarget_;
     std::snprintf(tid,sizeof tid,"%08X",
         g.titleId?g.titleId:retroTitleId(g.systemId,g.name));
+    bool fundo=coverChoiceMode_==1;
     std::string dest=store_.paths().join(
-        std::string("capas\\")+tid+".png");
-    files_.ensureDir(store_.paths().coversDir());
-    files_.ensureDir(store_.paths().join("cache\\capa-escolhida"));
+        std::string(fundo?"fundos\\":"capas\\")+tid+".png");
+    files_.ensureDir(fundo?store_.paths().backgroundsDir()
+                           :store_.paths().coversDir());
+    files_.ensureDir(store_.paths().join(
+        fundo?"cache\\fundo-escolhido":"cache\\capa-escolhida"));
+    // Fundo JPG do scraper vira PNG 720p no cache fundos\.
+    std::string bytes=c.rawBytes;
+    if(fundo){
+      RgbaImage art;
+      if(decodeImageAuto(bytes,art,1280))
+        bytes=encodePng(art);
+    }
     std::string back;
-    bool ok=files_.writeText(dest,c.rawBytes)&&
-            files_.readText(dest,back)&&
-            back.size()==c.rawBytes.size();
+    bool ok=!bytes.empty()&&files_.writeText(dest,bytes)&&
+            files_.readText(dest,back)&&back.size()==bytes.size();
     if(ok){
       // Escolha manual manda sobre o scraper; sidecar limpo
       // forca recompor a faixa com a arte nova.
-      files_.writeText(store_.paths().join(
-          std::string("cache\\capa-escolhida\\")+tid+".txt"),
+      files_.writeText(store_.paths().join(std::string(
+          fundo?"cache\\fundo-escolhido\\"
+               :"cache\\capa-escolhida\\")+tid+".txt"),
           c.label+"\n");
-      files_.writeText(store_.paths().join(
-          std::string("cache\\capas-faixa\\")+tid+".png.src"),"");
+      if(!fundo)
+        files_.writeText(store_.paths().join(
+            std::string("cache\\capas-faixa\\")+tid+
+            ".png.src"),"");
       resolveRetroCoverPaths(files_,config_,store_.paths(),
                              retroTab_);
       for(RetroTabSystem& s:retroTab_)
         for(Game& gg:s.games)
-          if(gg.path==g.path) pngTextureIds_.erase(gg.coverPath);
+          if(gg.path==g.path){
+            pngTextureIds_.erase(gg.coverPath);
+            pngTextureIds_.erase(gg.backgroundPath);
+          }
+      bgCurrPath_.clear();  // crossfade p/ o fundo novo
       rebuildLibrary();
-      retroStatus_="Capa alterada (com faixa): "+c.label;
-      std::printf("metrone: capa escolhida %s -> %s\n",
-                  g.name.c_str(),dest.c_str());
+      retroStatus_=std::string(fundo?"Fundo alterado: "
+          :"Capa alterada (com faixa): ")+c.label;
+      std::printf("metrone: %s escolhida %s -> %s\n",
+                  fundo?"fundo":"capa",g.name.c_str(),
+                  dest.c_str());
       coverChoiceOpen_=false; gameModalOpen_=true;
     } else {
-      coverChoiceStatus_="Nao gravou a capa em "+dest;
-      std::printf("metrone: capa escolhida FALHOU %s\n",
-                  dest.c_str());
+      coverChoiceStatus_=std::string("Nao gravou ")+
+          (fundo?"o fundo em ":"a capa em ")+dest;
+      std::printf("metrone: %s escolhida FALHOU %s\n",
+                  fundo?"fundo":"capa",dest.c_str());
     }
   }
   return true;
@@ -330,9 +410,12 @@ void App::drawCoverChoice(QuadBatcher& batch){
   batch.solid({x,y,w,3},th::kLibFocus,1);
   drawIcon(batch,assets_.font(),icon::kImage,28,x+28,y+52,
            0xFFFFFFFFu,fontTextureId_);
+  bool fundo=coverChoiceMode_==1;
   drawTextQuads(batch,assets_.font(),28,
       truncateText(assets_.font(),28,
-          "Alterar capa - "+coverChoiceGame_,800),
+          std::string(fundo?"Alterar fundo - "
+                            :"Alterar capa - ")+
+          coverChoiceGame_,800),
       x+68,y+50,0xFFFFFFFFu,fontTextureId_);
   drawTextQuads(batch,assets_.font(),15,
       truncateText(assets_.font(),15,coverChoiceId_,900),
@@ -348,8 +431,10 @@ void App::drawCoverChoice(QuadBatcher& batch){
     for(int d=-1;d<=1;d++){
       int i=(coverChoiceField_+d+count)%count;
       if(count==1&&d!=0) continue;
-      float cw=d==0?300:190, ch=cw*600.0f/424.0f;
-      float cx=x+w/2-cw/2+d*330, cy=y+110+(424-ch)/2;
+      float cw=fundo?(d==0?560:340):(d==0?300:190);
+      float ch=fundo?cw*270.0f/480.0f:cw*600.0f/424.0f;
+      float cx=x+w/2-cw/2+d*(fundo?430:330);
+      float cy=y+110+(424-ch)/2;
       batch.solid({cx-4,cy-4,cw+8,ch+8},
           d==0?0xFFFFFFFFu:0xFF3A4A5Au,6);
       if(coverChoices_[i].loaded){
@@ -360,7 +445,8 @@ void App::drawCoverChoice(QuadBatcher& batch){
       } else {
         batch.solid({cx,cy,cw,ch},0xFF22303Eu,4);
         drawTextQuads(batch,assets_.font(),15,
-            coverChoices_[i].failed?"sem capa"
+            coverChoices_[i].failed
+                ?(fundo?"sem fundo":"sem capa")
             :d==0?"baixando...":"direita p/ baixar",
             cx+16,cy+ch/2,0xFF8FA3B8u,fontTextureId_);
       }
@@ -380,14 +466,17 @@ void App::drawCoverChoice(QuadBatcher& batch){
         x+40,y+h-92,0xFFFFFF00u,fontTextureId_);
   drawIcon(batch,assets_.font(),icon::kBtnA,22,x+40,y+h-16,
            0xFFFFFFFFu,fontTextureId_);
-  drawTextQuads(batch,assets_.font(),15,"Usar esta capa",
+  drawTextQuads(batch,assets_.font(),15,
+      fundo?"Usar este fundo":"Usar esta capa",
       x+68,y+h-22,0xFFD7E2EEu,fontTextureId_);
   drawIcon(batch,assets_.font(),icon::kBtnB,22,x+280,y+h-16,
            0xFFFFFFFFu,fontTextureId_);
   drawTextQuads(batch,assets_.font(),15,"Voltar",
       x+308,y+h-22,0xFFD7E2EEu,fontTextureId_);
+  drawIcon(batch,assets_.font(),icon::kBtnY,22,x+430,y+h-16,
+           0xFFFFFFFFu,fontTextureId_);
   drawTextQuads(batch,assets_.font(),15,
-      "Esquerda/direita troca a previa (ja com faixa)",
-      x+430,y+h-22,0xFF8FA3B8u,fontTextureId_);
+      fundo?"Y volta p/ capa":"Y altera o fundo 720p",
+      x+458,y+h-22,0xFFD7E2EEu,fontTextureId_);
 }
 } // namespace metrone

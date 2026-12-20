@@ -336,10 +336,11 @@ leitura, nada copiado para o repo):
 | Logo do console | `title.png` | cabeçalho da fileira + faixa da capa |
 | Capa/caixa-cartucho | `box2d/<rom>.png` | tile da aba + arte da capa |
 | Miniatura do cartucho/mídia | `cart/`, `cartridge/`, `box3d/`, `support/` ou `media/<rom>.png` (candidatos; o box2d dele já é "imagem da caixa/cartucho") | Modal Y (mídia do jogo) + arte alternativa da capa sem boxart |
-| Screenshot | `snap/<rom>.png` | fundo + última alternativa de arte |
+| Background/fanart | `background/<rom>.jpg`, `fanart/<rom>.jpg` (ou no `images.bin`) | fundo 720p da Biblioteca/modal, PRIMEIRO |
 | Tela de título | `snaptit/<rom>.png` | alternativa de arte (Salvia Config) |
 | Sinopse | `synopsis/<rom>.txt` | detalhes (futuro) |
-| Fundo da aba | `background.jpg` | localizado; JPG ainda não decodifica |
+| Screenshot | `snap/<rom>.png`, `snaptit/<rom>.png` | fundo se nao houver background/fanart |
+| Fundo da aba | `background.jpg` | ultimo recurso de fundo; JPG decodifica (stb_image) |
 | Pacote | `images.bin` (`packedImages=yes`) | localizado; formato ainda não aberto |
 
 Na aba, tile com arte desenha a capa de verdade (box2d/cartucho),
@@ -645,3 +646,21 @@ textura por caminho, sem invalidacao).
   paths na atualizacao manual com muitas ROMs (abertura nao
   varre, entao nao trava).
   Log esperado: linhas `metrone: biblioteca ...`.
+
+## Fundo 720p e runner do cfg (2026-12-19 noite)
+
+Biblioteca e modal desenham o fundo do jogo focado em 1280x720
+cover-crop escurecido, crossfade ao trocar o foco. Ordem:
+escolha manual (cache/fundo-escolhido) > background/fanart do
+scraper (solto ou images.bin, PNG/JPG) > snap/snaptit > cache
+libretro fundos/<TitleID>.png > background.jpg do sistema >
+gradiente escuro. Sem arte do scraper, o fundo baixa sob
+demanda do libretro (Named_Snaps/Titles pelo nome) com foco
+estavel, progresso discreto e cache de falha de 7 dias. No
+modal Alterar capa, Y alterna capa/fundo; A grava a escolha.
+
+Lancamento usa o executable= do config/<emu>.cfg do Salvia
+(o core que abre direto la, ex. Snes9x2010.xex) antes da
+tabela; runner/ROM inexistentes nao lancam e o aviso na tela
+mostra o caminho. Log: runner, rom e launchData exatos
+(Hdd:\\... formato Salvia).

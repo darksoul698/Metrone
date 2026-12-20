@@ -63,6 +63,17 @@ class App {
   // Rede (2026-12-19): download libretro + OTA GitHub.
   void netProgress(const std::string& msg);  // overlay + frame
   LibretroArtResult ensureLibretroArt(const Game& g);
+  // Fundo 720p do focado: scraper primeiro (resolvido na
+  // varredura); sem arte, baixa libretro sob demanda com foco
+  // estavel, progresso discreto, uma vez por jogo/sessao.
+  void drawGameBackground(QuadBatcher& batch,const Game& g,
+                          float alpha);
+  void maybeDownloadFocusedBackground();
+  std::string bgCurrPath_,bgPrevPath_;
+  float bgFade_=1.0f;
+  std::string bgFocusKey_; int bgFocusFrames_=0;
+  std::map<std::string,bool> bgTried_;
+  bool netDiscreet_=false;
   RetroGenerateResult generateExecutable(const Game& g,
                                       const RetroTabSystem& sys);
   void openRetroModal(const Game& g,const char* origem);
@@ -103,6 +114,8 @@ class App {
   bool gameModalOpen_=false; int gameModalField_=0;
   bool cheatModalOpen_=false; int cheatModalField_=0;
   bool coverChoiceOpen_=false; int coverChoiceField_=0;
+  int coverChoiceMode_=0;  // 0=capa, 1=fundo (Y alterna)
+  void buildCoverChoices();
   std::vector<CoverChoice> coverChoices_;
   std::string coverChoiceGame_,coverChoiceId_,coverChoiceStatus_;
   Game coverChoiceTarget_; int coverChoiceSystem_=-1;

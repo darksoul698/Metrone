@@ -208,10 +208,18 @@ static void hint(QuadBatcher& batch,const Assets& assets,int fontTex,
 }
 void App::drawLibrary(QuadBatcher& batch){
   if(libCats_.empty()) rebuildLibrary();
+  // Fundo 720p do jogo focado (scraper > snap > libretro),
+  // escurecido p/ leitura; sem arte, fica o gradiente escuro.
+  bool hasBg=false;
+  if(const LibraryItem* it=focusedLibraryItem()){
+    hasBg=!it->game.backgroundPath.empty();
+    if(hasBg) drawGameBackground(batch,it->game,0.55f);
+  }
   // Painel esquerdo + titulo, como na foto.
   float gridX=lib_.showCategories?th::kLibGridX:th::kMarginX;
   if(lib_.showCategories){
-    batch.solid({0,0,300,th::kCanvasH},th::kLibPanel);
+    batch.solid({0,0,300,th::kCanvasH},
+        hasBg?0xD90E141Cu:th::kLibPanel);
     drawTextQuads(batch,assets_.font(),28,"Biblioteca",
                   th::kLibCatX,92,0xFFFFFFFFu,fontTextureId_);
     float y=150;
@@ -510,11 +518,13 @@ void App::drawGameOptions(QuadBatcher& batch){
   if(!it) return;
   const Game& g=it->game;
   auto opts=libraryGameOptions(g);
-  // Fundo: arte do jogo escurecida (foto), senao painel escuro.
+  // Fundo 720p do jogo (scraper > snap > libretro) cover-crop
+  // escurecido; sem fundo, capa ampliada; sem nada, painel.
   batch.solid({0,0,th::kCanvasW,th::kCanvasH},0xF20B1118u);
-  { int bw=0,bh=0;
-    int tex=pngTexture(g.backgroundPath,bw,bh);
-    if(tex<0) tex=pngTexture(g.coverPath,bw,bh);
+  if(!g.backgroundPath.empty())
+    drawGameBackground(batch,g,0.45f);
+  else { int bw=0,bh=0;
+    int tex=pngTexture(g.coverPath,bw,bh);
     if(tex>=0) batch.image({0,0,th::kCanvasW,th::kCanvasH},tex,
                            {0,0,1,1},0.35f);
     batch.solid({0,0,th::kCanvasW,th::kCanvasH},0x99000000u); }

@@ -610,8 +610,10 @@ RetroGenerateResult generateRetroShortcut(
     std::ostringstream o;
     o<<"# Gerado na aba Retro do Metrone.\n"
      <<"nome="<<game.name<<"\nsistema="<<game.systemId<<"\n"
-     <<"runner="<<resolveRunnerPath(cfg,game.systemId)<<"\n"
-     <<"rom="<<game.path<<"\n"
+     <<"runner="<<(sys.coreFile.empty()
+         ?resolveRunnerPath(cfg,game.systemId)
+         :joinPath(cfg.retroCoresDir,sys.coreFile))<<"\n"
+     <<"rom="<<devicePathToAuroraAlias(game.path)<<"\n"
      <<"titleid="<<tid<<"\nmodo="
      <<(cfg.retroAutoboot?"autoboot":"launchdata")<<"\n"
      <<"retorno="<<cfg.retroReturn<<"\n"

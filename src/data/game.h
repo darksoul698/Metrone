@@ -17,6 +17,7 @@ struct Game {
   std::vector<int> collectionIds;  // colecoes.txt
   std::uint64_t sizeBytes=0;
   bool hasCover=false, hasBackground=false;
+  bool backgroundFallback=false;  // so o background.jpg do sistema
   // Retrogame (platform=Retro, docs/RETRO.md): sistema libretro,
   // core resolvido e arte do cache de thumbnails, se houver.
   std::string systemId, corePath, coverPath, backgroundPath;

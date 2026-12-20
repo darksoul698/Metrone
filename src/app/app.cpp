@@ -8,6 +8,7 @@
 #include "ui/cover.h"
 #include "system/settings_menu.h"
 #include "retro/cover_gen.h"
+#include "retro/jpeg_min.h"
 #include "update/sha256.h"
 #include "update/version.h"
 namespace metrone {
@@ -121,11 +122,39 @@ bool App::launchRetro(const Game& g){
     marker.row=nav_.row; marker.focus=nav_.col;
     marker.scroll=(int)nav_.scroll;
   }
+  // Runner do cfg do Salvia (executable=) manda: e o core que
+  // abre direto la. Tabela so como reserva (bug SNES).
+  std::string coreFile;
+  for(const RetroTabSystem& sys:retroTab_)
+    if(sys.id==g.systemId&&!sys.coreFile.empty()){
+      coreFile=sys.coreFile; break; }
+  auto existsFn=[this](const std::string& p){
+    for(const std::string& c:devicePathCandidates(p))
+      if(files_.exists(c)) return true;
+    return false; };
   RetroLaunchPlan plan=buildRetroLaunchPlan(config_,g,optionsFor(g),marker,
-      [](const std::string& p){
-        std::FILE* f=std::fopen(p.c_str(),"rb");
-        if(f) std::fclose(f);
-        return f!=nullptr; });
+      existsFn,coreFile);
+  bool runnerOk=existsFn(plan.runnerPath);
+  bool romOk=existsFn(g.path);
+  std::printf("metrone: lancar %s sistema=%s runner=%s (%s) "
+              "rom=%s (%s) launchData=%s\n",
+              g.name.c_str(),g.systemId.c_str(),
+              plan.runnerPath.c_str(),runnerOk?"ok":"NAO EXISTE",
+              g.path.c_str(),romOk?"ok":"NAO EXISTE",
+              plan.launchData.c_str());
+  if(!romOk){
+    retroStatus_="ROM nao encontrada: "+g.path+
+        " (Atualizar biblioteca)";
+    return false;
+  }
+  if(!runnerOk){
+    retroStatus_="Runner nao encontrado: "+plan.runnerPath+
+        " p/ "+g.name;
+    return false;
+  }
+  retroStatus_="Abrindo "+g.name+" via "+
+      plan.runnerPath.substr(
+          plan.runnerPath.find_last_of("\\/")+1)+"...";
   if(!writeRetroLaunchPlan(files_,plan,store_.paths().returnMarker())){
     std::printf("metrone: autoboot falhou ao gravar (nao lancou)\n");
     return false;
@@ -213,6 +242,80 @@ LibretroArtResult App::ensureLibretroArt(const Game& g){
   }
   retroStatus_=r.message;
   return r;
+}
+// Fundo 720p cover-crop (sem deformar) + escurecimento p/
+// leitura; crossfade ao trocar o focado, como o Series360.
+static UvRect coverCropUv(int w,int h){
+  if(w<=0||h<=0) return {0,0,1,1};
+  float target=th::kCanvasW/th::kCanvasH;
+  float aspect=(float)w/(float)h;
+  if(aspect>target){
+    float m=(1.0f-target/aspect)*0.5f;
+    return {m,0,1.0f-m,1};
+  }
+  float m=(1.0f-aspect/target)*0.5f;
+  return {0,m,1,1.0f-m};
+}
+void App::drawGameBackground(QuadBatcher& batch,const Game& g,
+                             float alpha){
+  if(g.backgroundPath!=bgCurrPath_){
+    bgPrevPath_=bgCurrPath_;
+    bgCurrPath_=g.backgroundPath;
+    bgFade_=bgPrevPath_.empty()?1.0f:0.0f;
+  }
+  auto drawOne=[&](const std::string& path,float a){
+    if(path.empty()||a<=0.01f) return;
+    int w=0,h=0;
+    int tex=pngTexture(path,w,h);
+    if(tex>=0)
+      batch.image({0,0,th::kCanvasW,th::kCanvasH},tex,
+                  coverCropUv(w,h),a);
+  };
+  drawOne(bgPrevPath_,alpha*(1.0f-bgFade_));
+  drawOne(bgCurrPath_,alpha*bgFade_);
+  // Escurecimento: gradiente mais forte embaixo (nome/dicas).
+  batch.gradient({0,0,th::kCanvasW,th::kCanvasH},
+                 0x59000000u,0xA6000000u);
+}
+void App::maybeDownloadFocusedBackground(){
+  if(coverChoiceOpen_||cheatModalOpen_) return;
+  const LibraryItem* it=focusedLibraryItem();
+  if(!it||it->game.platform!=Platform::Retro||
+     !config_.retroDownloadCovers){
+    bgFocusKey_.clear(); bgFocusFrames_=0; return;
+  }
+  const Game& g=it->game;
+  // Scraper primeiro: se ja tem fundo dele (ou escolhido), nao
+  // baixa nada. So o fallback do sistema nao conta.
+  if(g.hasBackground&&!g.backgroundFallback) return;
+  if(bgFocusKey_!=g.path){
+    bgFocusKey_=g.path; bgFocusFrames_=0; return;
+  }
+  if(++bgFocusFrames_<45) return;  // foco estavel ~0,75 s
+  if(bgTried_[g.path]) return;
+  bgTried_[g.path]=true;
+  if(!http_) http_=createHttpsClient();
+  netDiscreet_=true;
+  LibretroArtResult r=downloadLibretroBackground(
+      *http_,files_,store_.paths(),g,
+      [this](const std::string& m){ netProgress(m); });
+  netDiscreet_=false;
+  netStatus_.clear();
+  if(r.ok&&!r.backgroundPath.empty()){
+    for(RetroTabSystem& sys:retroTab_)
+      for(Game& gg:sys.games)
+        if(gg.path==g.path){
+          gg.backgroundPath=r.backgroundPath;
+          gg.hasBackground=true;
+          gg.backgroundFallback=false;
+        }
+    pngTextureIds_.erase(r.backgroundPath);
+    bgCurrPath_.clear();  // crossfade p/ o fundo novo
+    rebuildLibrary();
+    retroStatus_="Fundo baixado: "+g.name;
+  }
+  std::printf("metrone: fundo sob demanda %s: %s\n",
+              g.name.c_str(),r.message.c_str());
 }
 RetroGenerateResult App::generateExecutable(
     const Game& g,const RetroTabSystem& sys){
@@ -345,6 +448,7 @@ int App::run(){
     }
     if(nav_.screen==Screen::Library&&!retroModalOpen_){
       libraryFrame(pad);
+      maybeDownloadFocusedBackground();
       if(!platform_.beginFrame()) return 1;
       frame(pad); platform_.endFrame(); continue;
     }
@@ -431,6 +535,10 @@ int App::run(){
 }
 void App::frame(const PadState&){
   wallpaper_.step(config_.animatedBackground);
+  if(bgFade_<1.0f){
+    bgFade_+=th::kCrossfadeStep;
+    if(bgFade_>1.0f) bgFade_=1.0f;
+  }
   QuadBatcher batch;
   // Fundo escuro: UM quad com gradiente por vertice (sem banding).
   batch.gradient({0,0,th::kCanvasW,th::kCanvasH},
@@ -444,7 +552,16 @@ void App::frame(const PadState&){
   else if(nav_.screen==Screen::RetroTab) drawRetroTab(batch);
   else drawHome(batch);
   if(retroModalOpen_&&!splash) drawRetroModal(batch);
-  if(!netStatus_.empty()&&!splash){
+  if(!netStatus_.empty()&&!splash&&netDiscreet_){
+    // Progresso discreto (fundo sob demanda): pilula no canto,
+    // sem escurecer a tela nem bloquear a leitura.
+    float w=measureText(assets_.font(),15,netStatus_)+36;
+    batch.solid({th::kCanvasW-th::kMarginX-w,664,w,36},
+                0xE6141C26u,18);
+    drawTextQuads(batch,assets_.font(),15,netStatus_,
+        th::kCanvasW-th::kMarginX-w+18,688,0xFFD7E2EEu,
+        fontTextureId_);
+  } else if(!netStatus_.empty()&&!splash){
     batch.solid({0,0,th::kCanvasW,th::kCanvasH},0x8C000000u);
     batch.solid({240,300,800,110},0xF2141C26u,10);
     drawTextQuads(batch,assets_.font(),22,"Rede",
@@ -498,7 +615,8 @@ int App::pngTexture(const std::string& alias,int& w,int& h){
   }
   int id=-1; RgbaImage img; std::string bytes;
   for(const std::string& cand:devicePathCandidates(alias))
-    if(files_.readText(cand,bytes)&&decodePng(bytes,img)) break;
+    if(files_.readText(cand,bytes)&&decodeImageAuto(bytes,img))
+      break;
   if(img.valid()){
     std::vector<std::uint32_t> argb((size_t)img.w*img.h);
     for(size_t i=0;i<argb.size();i++){

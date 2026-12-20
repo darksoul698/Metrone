@@ -267,3 +267,15 @@ CORRECAO 2026-12-19 23:15 (download lento / scraper / cht)
   - Trapacas: candidatos data\cheats\<core>\<stem>.cht +
     variantes e arquivo baixado com nome de hash do Salvia.
   - Modal do jogo: selo de tamanho da epoca (ex. 16 MEGA).
+
+FUNDO 720P + SNES 2026-12-19 noite
+  Pacote enxuto Metrone-so-default-xex.zip: so default.xex,
+  FTP p/ Hdd1:\apps\Metrone\ sobrescrevendo, sem tocar cache\.
+  - Biblioteca/modal: fundo do focado 1280x720 escurecido,
+    crossfade. Background/fanart do scraper primeiro; sem ele,
+    baixa snap do libretro sob demanda (progresso discreto).
+  - Alterar capa: Y alterna capa/fundo; A grava a escolha.
+  - SNES: runner vem do executable= do cfg do Salvia
+    (Snes9x2010 se for o configurado); log mostra runner, rom
+    e launchData exatos. Atualizar biblioteca uma vez p/ o
+    fundo do scraper entrar no indice.

@@ -24,3 +24,13 @@ TLS (`third_party/bearssl/`), licença MIT. Texto completo em
     BearSSL
     Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>
     Licença: MIT
+
+## stb_image
+
+Decoder JPEG do background/fanart do scraper
+(`third_party/stb/stb_image.h`, compilado so com STBI_ONLY_JPEG),
+dominio publico (tambem oferecido sob MIT), de Sean Barrett.
+
+    stb_image
+    https://github.com/nothings/stb
+    Licenca: dominio publico / MIT

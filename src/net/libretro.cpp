@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include "net/http.h"
 #include "retro/retro_tab.h"
 #include "retro/systems.h"
@@ -247,6 +249,80 @@ LibretroArtResult downloadLibretroArt(
     r.message="libretro sem capa p/ "+game.name+
               " ("+http.lastError()+")";
   }
+  say(r.message);
+  return r;
+}
+LibretroArtResult downloadLibretroBackground(
+    IHttpClient& http,IStateFiles& files,const Paths& paths,
+    const Game& game,
+    const std::function<void(const std::string&)>& progress){
+  LibretroArtResult r;
+  auto say=[&](const std::string& s){
+    std::printf("metrone: fundo libretro %s\n",s.c_str());
+    if(progress) progress(s);
+  };
+  const RetroSystem* sys=findRetroSystem(game.systemId);
+  if(!sys||sys->thumbSystem.empty()){
+    r.message="sem sistema libretro p/ "+game.systemId;
+    return r;
+  }
+  std::uint32_t tid=game.titleId?game.titleId
+      :retroTitleId(game.systemId,game.name);
+  r.backgroundPath=paths.join("fundos\\"+hexId(tid)+".png");
+  files.ensureDir(paths.backgroundsDir());
+  std::string have;
+  if(files.exists(r.backgroundPath)&&
+     files.readText(r.backgroundPath,have)&&have.size()>8&&
+     isPng(std::vector<std::uint8_t>(have.begin(),have.end()))){
+    r.ok=true; r.message="fundo ja em cache";
+    return r;
+  }
+  // Cache de falha (7 dias): jogo sem snap nao segura a
+  // interface a cada foco.
+  std::string missPath=r.backgroundPath+".miss";
+  std::string miss;
+  if(files.exists(missPath)&&files.readText(missPath,miss)){
+    long long when=std::atoll(miss.c_str());
+    if(when>0&&(long long)std::time(nullptr)-when<7*24*3600){
+      r.backgroundPath.clear();
+      r.message="libretro sem fundo p/ "+game.name+
+                " (cache de falha)";
+      return r;
+    }
+  }
+  std::vector<std::string> names=
+      libretroNameCandidates(game.name,game.path);
+  int attempt=0;
+  for(const char* kind:{"Named_Snaps","Named_Titles"}){
+    for(size_t i=0;i<names.size()&&i<4;i++){
+      if(++attempt>8) break;
+      std::vector<std::string> urls=libretroThumbUrls(
+          sys->thumbSystem,kind,{names[i]});
+      if(urls.empty()) continue;
+      say("baixando fundo de "+game.name+" ("+
+          std::to_string(attempt)+")...");
+      std::vector<std::uint8_t> body;
+      std::size_t shown=0;
+      auto prog=[&](std::size_t got,std::size_t){
+        if(got-shown>=64u<<10){ shown=got;
+          say("baixando fundo ("+
+              std::to_string(got>>10)+" KB)..."); } };
+      if(!http.get(urls[0],body,prog,8u<<20,3)) continue;
+      if(isPng(body)&&files.writeText(r.backgroundPath,
+          std::string(body.begin(),body.end()))){
+        r.ok=true;
+        r.message="fundo libretro pronto: "+game.name;
+        say(r.message);
+        return r;
+      }
+    }
+    if(attempt>8) break;
+  }
+  files.writeText(missPath,
+      std::to_string((long long)std::time(nullptr)));
+  r.backgroundPath.clear();
+  r.message="libretro sem fundo p/ "+game.name+
+            " ("+http.lastError()+")";
   say(r.message);
   return r;
 }

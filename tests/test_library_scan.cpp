@@ -183,6 +183,37 @@ int main(){
     auto r2=loadRetroLibrary(fake,cfg,paths,{},r.systems,true);
     CHECK(fake.f[composed]==before&&r2.gameCount==1);
   }
+  // --- 3b) Fundo 720p: background/fanart do scraper PRIMEIRO
+  // (antes de snap e do cache libretro); escolha manual manda.
+  {
+    Fake fake;
+    fake.f[kBase+"\\salvia.cfg"]="emulators=snes\n";
+    fake.f[kBase+"\\config\\snes.cfg"]=
+        "name=Super Nintendo\nexecutable=Snes9x2010.xex\n"
+        "rom_directory=game:\\roms\\snes\n"
+        "assets=assets\\snes\n";
+    fake.dirs[kBase+"\\roms\\snes"]={{"Mario.smc",false,100}};
+    char tid[16];
+    std::snprintf(tid,sizeof tid,"%08X",
+                  retroTitleId("snes","Mario"));
+    std::string fanart=kBase+"\\assets\\snes\\fanart\\Mario.jpg";
+    fake.f[fanart]="jpg-fake";
+    fake.f[kBase+"\\assets\\snes\\snap\\Mario.png"]="snap";
+    fake.f[paths.join(std::string("fundos\\")+tid+".png")]="lib";
+    auto r=loadRetroLibrary(fake,cfg,paths,{},{},true);
+    CHECK(r.gameCount==1);
+    std::string bg;
+    for(const auto& sys:r.systems)
+      for(const auto& g:sys.games) bg=g.backgroundPath;
+    CHECK(bg.find("fanart")!=std::string::npos);
+    // Escolha manual (modal) vence o scraper.
+    fake.f[paths.join(std::string("cache\\fundo-escolhido\\")+
+                      tid+".txt")]="manual\n";
+    auto r2=loadRetroLibrary(fake,cfg,paths,{},r.systems,true);
+    for(const auto& sys:r2.systems)
+      for(const auto& g:sys.games) bg=g.backgroundPath;
+    CHECK(bg.find("fundos")!=std::string::npos);
+  }
   // --- 4) CRC/DAT: ROM sintetica identificada, canonico 1o.
   {
     std::string rom="VECTORMAN-ROM-SINTETICA-1234567890";

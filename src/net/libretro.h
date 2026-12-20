@@ -49,4 +49,12 @@ LibretroArtResult downloadLibretroArt(
     IHttpClient& http,IStateFiles& files,const Paths& paths,
     const Game& game,
     const std::function<void(const std::string&)>& progress=nullptr);
+// So o fundo 720p do focado (Named_Snaps -> Named_Titles pelo
+// nome), cache fundos/<TitleID>.png + cache de falha de 7 dias.
+// Chamado sob demanda quando o scraper nao tem background;
+// teto curto de tentativas p/ nao travar a interface.
+LibretroArtResult downloadLibretroBackground(
+    IHttpClient& http,IStateFiles& files,const Paths& paths,
+    const Game& game,
+    const std::function<void(const std::string&)>& progress=nullptr);
 } // namespace metrone
