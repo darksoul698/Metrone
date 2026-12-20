@@ -12,7 +12,8 @@ struct FakeHttp : IHttpClient {
   std::map<std::string,std::vector<std::uint8_t>> routes;
   int calls=0;
   bool get(const std::string& url,std::vector<std::uint8_t>& out,
-           const HttpProgress&,std::size_t,int) override {
+           const HttpProgress&,std::size_t,int,
+           const HttpCancel&) override {
     calls++;
     auto it=routes.find(url);
     if(it==routes.end()){ err_="HTTP 404"; status_=404; return false; }
@@ -157,6 +158,12 @@ int main(){
     LibretroArtResult bg4=downloadLibretroBackground(
         dead2,f3,paths,g);
     CHECK(!bg4.ok&&dead2.calls==c3);  // cache de falha
+    CHECK(c3<=4);  // teto de tentativas do fundo
+    // Arte completa sem rede: orcamento global de tentativas
+    // (antes: 8/tipo x 4 tipos + DATs = minutos de interface).
+    FakeHttp dead3; FakeFiles f4;
+    LibretroArtResult rr=downloadLibretroArt(dead3,f4,paths,g);
+    CHECK(!rr.ok&&dead3.calls<=12);
   }
   if(failures){ std::printf("%d falha(s)\n",failures); return 1; }
   std::printf("test_net OK\n");

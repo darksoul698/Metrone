@@ -43,7 +43,12 @@ class App {
   void openCoverChoice(const Game& g,int retroSystem);
   void drawCoverChoice(QuadBatcher& batch);
   bool coverChoiceFrame(const PadState& pad);
-  bool loadCoverChoice(int index);  // baixa so a focada
+  bool loadCoverChoice(int index);  // inicia download fatiado
+  void finishCoverChoice(int index,const std::string& raw);
+  void failCoverChoice(int index);
+  std::unique_ptr<IHttpJob> coverJob_;  // download por quadro
+  int coverJobIndex_=-1;
+  std::uint64_t coverJobStartMs_=0,coverBuildStartMs_=0;
   void drawCheatModal(QuadBatcher& batch);
   void rebuildLibrary();
   const LibraryItem* focusedLibraryItem() const;

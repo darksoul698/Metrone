@@ -400,8 +400,13 @@ RetroLaunchPlan buildRetroLaunchPlan(const Config& cfg,
     if(std::find(runnerCands.begin(),runnerCands.end(),full)==
        runnerCands.end()) runnerCands.push_back(full);
   };
-  addRunner(runnerOverride);
+  // Prioridade provada: core da tabela primeiro (Vectorman
+  // abriu assim); cfg do Salvia primeiro SO no SNES, onde a
+  // tabela divergia do configurado. Cfg casado errado p/ outro
+  // sistema nao pode trocar o core que funcionava.
+  if(game.systemId=="snes") addRunner(runnerOverride);
   addRunner(resolveRunnerPath(cfg,game.systemId));
+  addRunner(runnerOverride);
   if(game.systemId=="snes"){
     addRunner("Snes9x2010.xex");
     addRunner("Snes9x.xex");
@@ -440,20 +445,30 @@ RetroLaunchPlan buildRetroLaunchPlan(const Config& cfg,
 bool writeRetroLaunchPlan(IStateFiles& files,
                           const RetroLaunchPlan& plan,
                           const std::string& returnMarkerFile){
+  // Fail-open: cada escrita e independente e logada; falha de
+  // autoboot/salvia.cfg/retorno NUNCA impede o lancamento pela
+  // launch data (regressao 2026-12-20).
+  bool ok=true;
   if(plan.useAutoboot&&
-     !files.writeText(plan.autobootFile,plan.autobootText))
-    return false;
+     !files.writeText(plan.autobootFile,plan.autobootText)){
+    std::printf("metrone: autoboot nao gravou %s\n",
+                plan.autobootFile.c_str()); ok=false;
+  }
   if(!returnMarkerFile.empty()&&
-     !files.writeText(returnMarkerFile,plan.returnMarkerText))
-    return false;
+     !files.writeText(returnMarkerFile,plan.returnMarkerText)){
+    std::printf("metrone: retorno nao gravou %s\n",
+                returnMarkerFile.c_str()); ok=false;
+  }
   if(!plan.salviaCfgFile.empty()&&!plan.salviaCfgText.empty()){
     std::string existing;
-    files.readText(plan.salviaCfgFile,existing);  // ausente = novo
+    files.readText(plan.salviaCfgFile,existing);
     if(!files.writeText(plan.salviaCfgFile,
-                        mergeCfgLines(existing,plan.salviaCfgText)))
-      return false;
+                        mergeCfgLines(existing,plan.salviaCfgText))){
+      std::printf("metrone: salvia.cfg nao gravou %s\n",
+                  plan.salviaCfgFile.c_str()); ok=false;
+    }
   }
-  return true;
+  return ok;
 }
 std::vector<RetroModalField> retroModalFields(
     const std::string& systemId,const RetroGameOptions& o,

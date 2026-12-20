@@ -142,23 +142,22 @@ bool App::launchRetro(const Game& g){
               plan.runnerPath.c_str(),runnerOk?"ok":"NAO EXISTE",
               g.path.c_str(),romOk?"ok":"NAO EXISTE",
               plan.launchData.c_str());
-  if(!romOk){
-    retroStatus_="ROM nao encontrada: "+g.path+
-        " (Atualizar biblioteca)";
-    return false;
-  }
-  if(!runnerOk){
-    retroStatus_="Runner nao encontrado: "+plan.runnerPath+
-        " p/ "+g.name;
-    return false;
-  }
+  // FAIL-OPEN (regressao 2026-12-20: nenhuma ROM abria):
+  // existencia via ifstream em device path pode falhar p/ .xex
+  // mesmo com o arquivo la; gate duro bloqueava tudo. Avisa no
+  // log e tenta lancar mesmo assim -- quem decide e o kernel.
+  if(!romOk||!runnerOk)
+    std::printf("metrone: lancar AVISO existencia rom=%d "
+        "runner=%d, tentando mesmo assim\n",romOk,runnerOk);
   retroStatus_="Abrindo "+g.name+" via "+
       plan.runnerPath.substr(
           plan.runnerPath.find_last_of("\\/")+1)+"...";
-  if(!writeRetroLaunchPlan(files_,plan,store_.paths().returnMarker())){
-    std::printf("metrone: autoboot falhou ao gravar (nao lancou)\n");
-    return false;
-  }
+  // Escrita de autoboot/cfg nunca bloqueia: launch data e o
+  // caminho provado (Vectorman abriu por ela).
+  if(!writeRetroLaunchPlan(files_,plan,
+                           store_.paths().returnMarker()))
+    std::printf("metrone: autoboot/cfg nao gravou, lancando "
+        "pela launch data mesmo assim\n");
   // Token RA nunca no log: so usuario mascarado.
   std::printf("metrone: retro %s via %s (modo %s, ra %s)\n",
               g.name.c_str(),plan.runnerPath.c_str(),
@@ -234,7 +233,20 @@ LibretroArtResult App::ensureLibretroArt(const Game& g){
     pngTextureIds_.erase(r.coverPath);
     pngTextureIds_.erase(r.backgroundPath);
     // Arte baixada NUNCA entra limpa: compoe faixa+logo ja.
-    resolveRetroCoverPaths(files_,config_,store_.paths(),retroTab_);
+    // So o jogo alvo (biblioteca inteira = minutos no USB).
+    for(RetroTabSystem& sys:retroTab_){
+      std::vector<RetroTabSystem> one; one.push_back(sys);
+      one[0].games.clear();
+      for(const Game& gg:sys.games)
+        if(gg.path==g.path) one[0].games.push_back(gg);
+      if(one[0].games.empty()) continue;
+      resolveRetroCoverPaths(files_,config_,store_.paths(),one);
+      for(Game& gg:sys.games)
+        if(gg.path==g.path){
+          gg.coverPath=one[0].games[0].coverPath;
+          gg.hasCover=one[0].games[0].hasCover;
+        }
+    }
     for(RetroTabSystem& sys:retroTab_)
       for(Game& gg:sys.games)
         if(gg.path==g.path) pngTextureIds_.erase(gg.coverPath);

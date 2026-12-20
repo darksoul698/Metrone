@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 #include <ctime>
 #include "net/http.h"
 #include "retro/retro_tab.h"
@@ -135,6 +136,10 @@ LibretroArtResult downloadLibretroArt(
     const Game& game,
     const std::function<void(const std::string&)>& progress){
   LibretroArtResult r;
+  auto artStart=std::chrono::steady_clock::now();
+  auto elapsed=[&]{ return std::chrono::duration_cast<
+      std::chrono::milliseconds>(
+      std::chrono::steady_clock::now()-artStart).count(); };
   auto say=[&](const std::string& s){
     std::printf("metrone: libretro %s\n",s.c_str());
     if(progress) progress(s);
@@ -155,6 +160,7 @@ LibretroArtResult downloadLibretroArt(
   files.ensureDir(paths.cacheDir());
   std::vector<std::string> names=
       libretroNameCandidates(game.name,game.path);
+  int attemptsTotal=0;  // orcamento global, nao por tipo
   auto fetchPng=[&](const std::string& kind,
                     const std::string& dest)->bool{
     std::string have;
@@ -165,7 +171,7 @@ LibretroArtResult downloadLibretroArt(
     int attempt=0;
     for(const std::string& url:
           libretroThumbUrls(sys->thumbSystem,kind,names)){
-      if(++attempt>8) break;  // teto curto: nao congelar
+      if(++attempt>4||++attemptsTotal>8||elapsed()>12000) break;
       say("buscando "+kind+" ("+std::to_string(attempt)+")...");
       std::vector<std::uint8_t> body;
       std::size_t shown=0;
@@ -173,7 +179,7 @@ LibretroArtResult downloadLibretroArt(
         if(got-shown>=64u<<10){ shown=got;
           say("baixando ("+std::to_string(got>>10)+" KB)..."); }
       };
-      if(!http.get(url,body,prog,8u<<20,3)) continue;
+      if(!http.get(url,body,prog,3u<<20,4)) continue;
       if(isPng(body)){
         if(files.writeText(dest,
               std::string(body.begin(),body.end()))){
@@ -191,8 +197,9 @@ LibretroArtResult downloadLibretroArt(
          target.find("://")==std::string::npos){
         std::string base=url.substr(0,url.rfind('/')+1);
         std::vector<std::uint8_t> body2;
-        if(http.get(base+percentEncode(target),body2,nullptr,
-                    8u<<20,3)&&isPng(body2))
+        if(elapsed()<=12000&&http.get(
+            base+percentEncode(target),body2,nullptr,
+            3u<<20,4)&&isPng(body2))
           return files.writeText(dest,
               std::string(body2.begin(),body2.end()));
       }
@@ -223,8 +230,9 @@ LibretroArtResult downloadLibretroArt(
       std::string dat;
       if(!(files.exists(datPath)&&files.readText(datPath,dat))){
         std::vector<std::uint8_t> body;
-        if(http.get(libretroDatUrl(k.kind,sys->thumbSystem),body,
-                    nullptr,4u<<20,4)){
+        if(elapsed()<=12000&&http.get(
+            libretroDatUrl(k.kind,sys->thumbSystem),body,
+            nullptr,4u<<20,3)){
           dat.assign(body.begin(),body.end());
           files.writeText(datPath,dat);
         }
@@ -249,6 +257,8 @@ LibretroArtResult downloadLibretroArt(
     r.message="libretro sem capa p/ "+game.name+
               " ("+http.lastError()+")";
   }
+  std::printf("metrone: libretro arte %s total %lld ms\n",
+              game.name.c_str(),(long long)elapsed());
   say(r.message);
   return r;
 }
@@ -295,7 +305,7 @@ LibretroArtResult downloadLibretroBackground(
   int attempt=0;
   for(const char* kind:{"Named_Snaps","Named_Titles"}){
     for(size_t i=0;i<names.size()&&i<4;i++){
-      if(++attempt>8) break;
+      if(++attempt>4) break;
       std::vector<std::string> urls=libretroThumbUrls(
           sys->thumbSystem,kind,{names[i]});
       if(urls.empty()) continue;
@@ -307,7 +317,7 @@ LibretroArtResult downloadLibretroBackground(
         if(got-shown>=64u<<10){ shown=got;
           say("baixando fundo ("+
               std::to_string(got>>10)+" KB)..."); } };
-      if(!http.get(urls[0],body,prog,8u<<20,3)) continue;
+      if(!http.get(urls[0],body,prog,3u<<20,4)) continue;
       if(isPng(body)&&files.writeText(r.backgroundPath,
           std::string(body.begin(),body.end()))){
         r.ok=true;
@@ -316,7 +326,7 @@ LibretroArtResult downloadLibretroBackground(
         return r;
       }
     }
-    if(attempt>8) break;
+    if(attempt>4) break;
   }
   files.writeText(missPath,
       std::to_string((long long)std::time(nullptr)));

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <memory>
 #include <vector>
 namespace metrone {
 // Portas do OTA/rede: implementacao real atras da platform/xsdk.
@@ -13,18 +14,36 @@ namespace metrone {
 // p/ desenhar aviso sem travar a dash; falha nunca derruba o app.
 using HttpProgress =
     std::function<void(std::size_t received,std::size_t total)>;
+using HttpCancel = std::function<bool()>;
+// Download fatiado por quadro (2026-12-20: capa travou ~5 min e
+// nem o botao Xbox respondia): step() trabalha no maximo
+// budgetMs e devolve o controle p/ interface desenhar/ler pad.
+struct IHttpJob {
+  virtual ~IHttpJob()=default;
+  enum class State { Running, Done, Failed, Cancelled };
+  virtual State step(int budgetMs,int waitMs=0)=0;
+  virtual void cancel()=0;
+  virtual std::size_t received() const=0;
+  virtual const std::vector<std::uint8_t>& body() const=0;
+  virtual std::string lastError() const=0;
+  virtual int lastStatus() const=0;
+};
 struct IHttpClient {
   virtual ~IHttpClient()=default;
   // GET https, segue redirect (assets do GitHub redirecionam).
   // Retorna false em erro de rede/TLS/HTTP != 200; lastError()
   // diz o motivo curto p/ tela/log. maxBody protege a memoria.
-  // timeoutSec curto p/ candidatos de capa (nao congelar a
-  // interface esperando host lento); padrao 15s p/ OTA/DAT.
+  // timeoutSec = teto TOTAL (DNS+connect+TLS+corpo+redirects),
+  // nunca por leitura: gotejamento lento nao renova o prazo.
   virtual bool get(const std::string& url,
                    std::vector<std::uint8_t>& out,
                    const HttpProgress& progress=nullptr,
                    std::size_t maxBody=32u<<20,
-                   int timeoutSec=15)=0;
+                   int timeoutSec=15,
+                   const HttpCancel& cancel=nullptr)=0;
+  // Job assincrono fatiado; nullptr = sem suporte (fallback get).
+  virtual std::unique_ptr<IHttpJob> startJob(
+      const std::string&,std::size_t,int){ return nullptr; }
   virtual std::string lastError() const { return ""; }
   virtual int lastStatus() const { return 0; }
 };

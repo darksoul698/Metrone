@@ -71,6 +71,8 @@ void App::openCoverChoice(const Game& g,int retroSystem){
   buildCoverChoices();
 }
 void App::buildCoverChoices(){
+  coverJob_.reset(); coverJobIndex_=-1;
+  coverBuildStartMs_=platform_.nowMs();
   const Game& g=coverChoiceTarget_;
   int retroSystem=coverChoiceSystem_;
   bool fundo=coverChoiceMode_==1;
@@ -80,17 +82,25 @@ void App::buildCoverChoices(){
   // 1) CRC e OPCIONAL: so sugere nome canonico se o DAT ja
   // estiver em cache. Nada de baixar DAT nem travar o modal;
   // sem casamento (ou sem DAT), baixa pelo nome do arquivo.
+  // CRC e so sugestao: sem DAT em cache, nem le a ROM (ler ate
+  // 64 MB do USB so p/ sugerir nome travava o modal). ROM de
+  // disco/zip tambem nao e lida inteira.
   RomIdentity id;
-  std::string rom;
-  if(readAlias(files_,g.path,rom)&&rom.size()<=64u<<20){
-    id.crc=crc32Rom(rom); id.size=rom.size();
-    if(sys&&!sys->thumbSystem.empty()){
-      std::string datPath=store_.paths().join(
-          "cache\\dat\\"+sys->id+"-nointro.dat");
-      std::string dat;
-      if(files_.exists(datPath)&&files_.readText(datPath,dat)&&
-         !dat.empty())
-        id=identifyRomInDat(dat,id.crc,id.size);
+  if(sys&&!sys->thumbSystem.empty()){
+    std::string datPath=store_.paths().join(
+        "cache\\dat\\"+sys->id+"-nointro.dat");
+    std::string dat,rom;
+    std::string lp=g.path;
+    for(char& c:lp) c=(char)std::tolower((unsigned char)c);
+    bool disc=lp.size()>4&&(lp.rfind(".iso")==lp.size()-4||
+        lp.rfind(".cue")==lp.size()-4||
+        lp.rfind(".chd")==lp.size()-4||
+        lp.rfind(".zip")==lp.size()-4);
+    if(!disc&&files_.exists(datPath)&&
+       files_.readText(datPath,dat)&&!dat.empty()&&
+       readAlias(files_,g.path,rom)&&rom.size()<=8u<<20){
+      id.crc=crc32Rom(rom); id.size=rom.size();
+      id=identifyRomInDat(dat,id.crc,id.size);
     }
   }
   coverChoiceId_=id.matched
@@ -182,6 +192,7 @@ void App::buildCoverChoices(){
       for(const std::string& assets:
             salviaAssetDirs(config_,retroTab_[retroSystem])){
         for(const char* kind:kinds){
+        if(!coverChoices_.empty()) break;
           for(const std::string& n:{stem,g.name,
               stem+" (Brazil)",stem+" (USA)",stem+" (Europe)"})
             for(const char* ext:{".png",".jpg",".jpeg"})
@@ -190,7 +201,7 @@ void App::buildCoverChoices(){
                 addCandidate(std::string("Scraper/Salvia (")+
                              kind+")",raw);
         }
-        if(coverChoices_.size()>=3) break;
+        if(!coverChoices_.empty()) break;  // 1 do scraper basta
       }
     }
   }
@@ -239,75 +250,42 @@ void App::buildCoverChoices(){
         :"Nenhuma capa achada (scraper nem libretro)";
   else if(!coverChoices_[0].loaded)
     coverChoiceStatus_="Baixando a previa focada...";
-  std::printf("metrone: alterar %s %s: %d candidato(s)\n",
-              fundo?"fundo":"capa",g.name.c_str(),
-              (int)coverChoices_.size());
+  std::printf("metrone: alterar %s %s: %d candidato(s) em "
+              "%llu ms\n",fundo?"fundo":"capa",g.name.c_str(),
+              (int)coverChoices_.size(),
+              (unsigned long long)(platform_.nowMs()-
+                                   coverBuildStartMs_));
 }
-bool App::loadCoverChoice(int index){
-  if(index<0||index>=(int)coverChoices_.size()) return false;
+void App::failCoverChoice(int index){
   CoverChoice& c=coverChoices_[index];
-  if(c.loaded) return true;
-  if(c.failed||c.url.empty()) return false;
+  c.failed=true;
+  // Cache de falha 7 dias: candidata inexistente nao segura a
+  // interface de novo a cada abertura.
+  files_.writeText(c.cachePath+".miss",
+      std::to_string((long long)std::time(nullptr)));
+  coverChoiceStatus_="Sem esta capa (direita tenta a proxima; "
+      "B volta)";
+  std::printf("metrone: capa candidata falhou %s em %llu ms\n",
+      c.url.c_str(),(unsigned long long)(
+      platform_.nowMs()-coverJobStartMs_));
+}
+void App::finishCoverChoice(int index,const std::string& raw){
+  CoverChoice& c=coverChoices_[index];
   const Game& g=coverChoiceTarget_;
   const RetroSystem* sys=findRetroSystem(g.systemId);
   std::string display=coverChoiceSystem_>=0&&
       coverChoiceSystem_<(int)retroTab_.size()
       ?retroTab_[coverChoiceSystem_].display
       :(sys?sys->name:g.systemId);
-  std::string raw;
-  bool fromCache=files_.exists(c.cachePath)&&
-      files_.readText(c.cachePath,raw)&&
-      isPng(std::vector<std::uint8_t>(raw.begin(),raw.end()));
-  if(!fromCache){
-    // Cache de falha (7 dias): candidata que nao existe nao
-    // segura a interface de novo a cada abertura do modal.
-    std::string missPath=c.cachePath+".miss";
-    std::string miss;
-    if(files_.exists(missPath)&&files_.readText(missPath,miss)){
-      long long when=std::atoll(miss.c_str());
-      if(when>0&&(long long)std::time(nullptr)-when<7*24*3600){
-        c.failed=true;
-        coverChoiceStatus_="Sem esta capa no libretro "
-            "(direita tenta a proxima)";
-        return false;
-      }
-    }
-    if(!http_) http_=createHttpsClient();
-    netProgress("Baixando capa "+std::to_string(index+1)+"/"+
-        std::to_string(coverChoices_.size())+": "+c.label);
-    std::vector<std::uint8_t> body;
-    std::size_t shown=0;
-    auto prog=[&](std::size_t got,std::size_t){
-      if(got-shown>=32u<<10){ shown=got;
-        netProgress("Baixando capa: "+
-                    std::to_string(got>>10)+" KB"); } };
-    bool ok=http_->get(c.url,body,prog,8u<<20,3)&&isPng(body);
-    netStatus_.clear();
-    if(!ok){
-      c.failed=true;
-      files_.writeText(missPath,
-          std::to_string((long long)std::time(nullptr)));
-      coverChoiceStatus_="Sem esta capa no libretro "
-          "(direita tenta a proxima)";
-      std::printf("metrone: capa candidata falhou %s\n",
-                  c.url.c_str());
-      return false;
-    }
-    raw.assign(body.begin(),body.end());
-    files_.writeText(c.cachePath,raw);
-  }
+  auto t0=platform_.nowMs();
   RgbaImage art;
-  if(!decodeImageAuto(raw,art)){ c.failed=true; return false; }
+  if(!decodeImageAuto(raw,art)){ failCoverChoice(index); return; }
   RgbaImage logo; std::string logoBytes;
   if(coverChoiceSystem_>=0&&
      coverChoiceSystem_<(int)retroTab_.size()){
     const RetroTabSystem& rs=retroTab_[coverChoiceSystem_];
     if(readAlias(files_,rs.titlePath,logoBytes))
       decodePng(logoBytes,logo);
-    if(!logo.valid())
-      for(const std::string& d:salviaAssetDirs(config_,rs))
-        if(readAlias(files_,d+"\\title.png",logoBytes)&&
-           decodePng(logoBytes,logo)) break;
   }
   bool fundo=coverChoiceMode_==1;
   RgbaImage prev=fundo?shrinkWide(art)
@@ -317,12 +295,64 @@ bool App::loadCoverChoice(int index){
   if(!files_.writeText(c.previewPath,
                        encodePng(fundo?prev
                                        :shrinkPreview(prev)))){
-    c.failed=true; return false;
+    failCoverChoice(index); return;
   }
   pngTextureIds_.erase(c.previewPath);
   c.rawBytes=raw; c.loaded=true;
   coverChoiceStatus_="";
-  return true;
+  std::printf("metrone: capa previa pronta %s decode+faixa+"
+      "escrita %llu ms, total %llu ms\n",g.name.c_str(),
+      (unsigned long long)(platform_.nowMs()-t0),
+      (unsigned long long)(platform_.nowMs()-
+                           coverJobStartMs_));
+}
+bool App::loadCoverChoice(int index){
+  if(index<0||index>=(int)coverChoices_.size()) return false;
+  CoverChoice& c=coverChoices_[index];
+  if(c.loaded) return true;
+  if(c.failed||c.url.empty()) return false;
+  if(coverJob_&&coverJobIndex_==index) return false;
+  if(coverJob_){ coverJob_->cancel(); coverJob_.reset(); }
+  coverJobStartMs_=platform_.nowMs();
+  std::string raw;
+  if(files_.exists(c.cachePath)&&
+     files_.readText(c.cachePath,raw)&&
+     isPng(std::vector<std::uint8_t>(raw.begin(),raw.end()))){
+    finishCoverChoice(index,raw);
+    return c.loaded;
+  }
+  std::string miss;
+  if(files_.exists(c.cachePath+".miss")&&
+     files_.readText(c.cachePath+".miss",miss)){
+    long long when=std::atoll(miss.c_str());
+    if(when>0&&(long long)std::time(nullptr)-when<7*24*3600){
+      c.failed=true;
+      coverChoiceStatus_="Sem esta capa (direita tenta a "
+          "proxima; B volta)";
+      return false;
+    }
+  }
+  if(!http_) http_=createHttpsClient();
+  // Teto total 6 s, corpo max 3 MB, fatiado por quadro.
+  coverJob_=http_->startJob(c.url,3u<<20,6);
+  coverJobIndex_=index;
+  if(!coverJob_){  // fallback sincrono com cancelamento B
+    std::vector<std::uint8_t> body;
+    bool ok=http_->get(c.url,body,
+        [this](std::size_t got,std::size_t){
+          netProgress("Baixando capa: "+
+              std::to_string(got>>10)+" KB (B cancela)"); },
+        3u<<20,6,[this]{ return platform_.readPad().b; })&&
+        isPng(body);
+    netStatus_.clear();
+    if(!ok){ failCoverChoice(index); return false; }
+    raw.assign(body.begin(),body.end());
+    files_.writeText(c.cachePath,raw);
+    finishCoverChoice(index,raw);
+    return c.loaded;
+  }
+  coverChoiceStatus_="Baixando capa... (B cancela)";
+  return false;
 }
 bool App::coverChoiceFrame(const PadState& e){
   if(!coverChoiceOpen_) return false;
@@ -332,6 +362,37 @@ bool App::coverChoiceFrame(const PadState& e){
     return true;
   }
   int count=(int)coverChoices_.size();
+  if(coverJob_){
+    if(e.b){  // B cancela o download, modal continua aberto
+      coverJob_->cancel(); coverJob_.reset();
+      coverChoiceStatus_="Download cancelado (B volta)";
+      std::printf("metrone: capa download cancelado em "
+          "%llu ms\n",(unsigned long long)(
+          platform_.nowMs()-coverJobStartMs_));
+      return true;
+    }
+    auto st=coverJob_->step(8);  // orcamento por quadro
+    if(st==IHttpJob::State::Running){
+      coverChoiceStatus_="Baixando capa: "+
+          std::to_string(coverJob_->received()>>10)+" KB, "+
+          std::to_string((platform_.nowMs()-
+              coverJobStartMs_)/1000)+"s (B cancela)";
+      return true;
+    }
+    int idx=coverJobIndex_;
+    std::string raw(coverJob_->body().begin(),
+                    coverJob_->body().end());
+    bool ok=st==IHttpJob::State::Done&&
+        isPng(coverJob_->body());
+    coverJob_.reset(); coverJobIndex_=-1;
+    if(idx>=0&&idx<count){
+      if(ok){
+        files_.writeText(coverChoices_[idx].cachePath,raw);
+        finishCoverChoice(idx,raw);
+      } else failCoverChoice(idx);
+    }
+    return true;
+  }
   if(e.left&&count)
     coverChoiceField_=(coverChoiceField_+count-1)%count;
   if(e.right&&count)
@@ -378,8 +439,32 @@ bool App::coverChoiceFrame(const PadState& e){
         files_.writeText(store_.paths().join(
             std::string("cache\\capas-faixa\\")+tid+
             ".png.src"),"");
-      resolveRetroCoverPaths(files_,config_,store_.paths(),
-                             retroTab_);
+      // So o jogo alvo: resolver a biblioteca inteira aqui
+      // varria centenas de caminhos no USB (minutos).
+      if(coverChoiceSystem_>=0&&
+         coverChoiceSystem_<(int)retroTab_.size()){
+        std::vector<RetroTabSystem> one;
+        one.push_back(retroTab_[coverChoiceSystem_]);
+        one[0].games.clear();
+        for(const Game& gg:retroTab_[coverChoiceSystem_].games)
+          if(gg.path==g.path) one[0].games.push_back(gg);
+        auto t0=platform_.nowMs();
+        resolveRetroCoverPaths(files_,config_,store_.paths(),
+                               one);
+        std::printf("metrone: capa aplicar resolve 1 jogo "
+            "%llu ms\n",(unsigned long long)(
+            platform_.nowMs()-t0));
+        if(!one[0].games.empty())
+          for(Game& gg:retroTab_[coverChoiceSystem_].games)
+            if(gg.path==g.path){
+              gg.coverPath=one[0].games[0].coverPath;
+              gg.hasCover=one[0].games[0].hasCover;
+              gg.backgroundPath=
+                  one[0].games[0].backgroundPath;
+              gg.hasBackground=
+                  one[0].games[0].hasBackground;
+            }
+      }
       for(RetroTabSystem& s:retroTab_)
         for(Game& gg:s.games)
           if(gg.path==g.path){

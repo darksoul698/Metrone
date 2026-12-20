@@ -289,6 +289,46 @@ int main(){
     CHECK(sp2.runnerPath.find("\\Snes9x.xex")!=
           std::string::npos);
   }
+  // Lancamento genesis/snes/arcade (regressao 2026-12-20:
+  // nenhuma ROM abria). Tabela manda no genesis mesmo com cfg
+  // apontando outro core; SNES cfg primeiro; arcade fbneo.
+  {
+    std::set<std::string> have={
+      "\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\Genesis-Plus-GX.xex",
+      "\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\picodrive.xex",
+      "\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\fbneo.xex",
+      "\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD",
+      "\\Device\\Harddisk0\\Partition1\\Apps\\Salvia360\\roms\\arcade\\sf2.zip"};
+    auto has=[&](const std::string& p){ return have.count(p)>0; };
+    RetroLaunchPlan gp=buildRetroLaunchPlan(lc,vect,gen,
+        ReturnMarker{},has,"picodrive.xex");
+    CHECK(gp.runnerPath.find("Genesis-Plus-GX.xex")!=
+          std::string::npos);
+    CHECK(gp.launchData==std::string(
+        "Hdd:\\Apps\\Salvia360\\roms\\Genesis\\Vectorman.SMD"));
+    Game sf2; sf2.name="sf2"; sf2.systemId="arcade";
+    sf2.platform=Platform::Retro;
+    sf2.path="Hdd1:\\Apps\\Salvia360\\roms\\arcade\\sf2.zip";
+    RetroLaunchPlan ap=buildRetroLaunchPlan(lc,sf2,gen,
+        ReturnMarker{},has,"fbneo.xex");
+    CHECK(ap.runnerPath.find("fbneo.xex")!=std::string::npos);
+    CHECK(ap.launchData==std::string(
+        "Hdd:\\Apps\\Salvia360\\roms\\arcade\\sf2.zip"));
+    // Escrita falhando nao bloqueia (fail-open): retorna false
+    // p/ log, mas o plano/launch data seguem validos.
+    struct FailFiles : IStateFiles {
+      bool readText(const std::string&,std::string&) override {
+        return false; }
+      bool writeText(const std::string&,
+                     const std::string&) override {
+        return false; }
+      bool exists(const std::string&) override { return false; }
+      bool ensureDir(const std::string&) override {
+        return false; }
+    } failFiles;
+    CHECK(!writeRetroLaunchPlan(failFiles,gp,"game:/retorno.txt"));
+    CHECK(!gp.launchData.empty()&&!gp.runnerPath.empty());
+  }
   // JPEG do background do scraper decodifica (32x18 sintetico).
   {
     static const char jpg[]=
