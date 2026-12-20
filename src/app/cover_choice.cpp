@@ -1,5 +1,6 @@
 #include "app/app.h"
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include "theme/theme.h"
 #include "render/text.h"
@@ -9,10 +10,11 @@
 #include "retro/systems.h"
 #include "ui/icons.h"
 // Modal Alterar capa (fluxo do dono 2026-12-19): arte do
-// scraper/Salvia primeiro (resolveRetroCoverPaths); aqui, as
-// capas do libretro por CRC (DAT No-Intro) ou variantes de nome
-// BR/US/EU, previa COM faixa do console+logo, A grava e o tile
-// atualiza na hora, B volta mantendo a capa atual.
+// scraper/Salvia primeiro; libretro baixando PELO NOME (variantes
+// do arquivo BR/US/EU), sem exigir casamento por CRC. CRC/DAT em
+// cache vira so sugestao de nome canonico quando casa. Previa COM
+// faixa do console+logo, A grava e o tile atualiza na hora, B
+// volta mantendo a capa atual.
 namespace metrone {
 namespace th=theme;
 static bool readAlias(IStateFiles& f,const std::string& alias,
@@ -25,13 +27,32 @@ static bool isPng(const std::vector<std::uint8_t>& d){
   static const std::uint8_t sig[8]={0x89,'P','N','G',13,10,26,10};
   return d.size()>8&&std::equal(sig,sig+8,d.begin());
 }
+static RgbaImage shrinkPreview(const RgbaImage& in){
+  if(!in.valid()||in.w<=212) return in;
+  RgbaImage out; out.w=212; out.h=300;
+  out.px.resize((size_t)out.w*out.h*4);
+  for(int y=0;y<out.h;y++) for(int x=0;x<out.w;x++){
+    const std::uint8_t* sp=&in.px[((size_t)(y*in.h/out.h)*in.w+
+                                   x*in.w/out.w)*4];
+    std::uint8_t* dp=&out.px[((size_t)y*out.w+x)*4];
+    dp[0]=sp[0]; dp[1]=sp[1]; dp[2]=sp[2]; dp[3]=sp[3];
+  }
+  return out;
+}
+static std::string cacheKey(const std::string& s){
+  std::string o;
+  for(char c:s) o+=std::isalnum((unsigned char)c)?c:'_';
+  return o;
+}
 void App::openCoverChoice(const Game& g,int retroSystem){
   coverChoiceTarget_=g; coverChoiceSystem_=retroSystem;
   coverChoiceGame_=g.name; coverChoices_.clear();
   coverChoiceField_=0; coverChoiceStatus_="";
   coverChoiceOpen_=true;
   const RetroSystem* sys=findRetroSystem(g.systemId);
-  // 1) Identificacao pelo CRC do conteudo + DAT em cache.
+  // 1) CRC e OPCIONAL: so sugere nome canonico se o DAT ja
+  // estiver em cache. Nada de baixar DAT nem travar o modal;
+  // sem casamento (ou sem DAT), baixa pelo nome do arquivo.
   RomIdentity id;
   std::string rom;
   if(readAlias(files_,g.path,rom)&&rom.size()<=64u<<20){
@@ -40,22 +61,14 @@ void App::openCoverChoice(const Game& g,int retroSystem){
       std::string datPath=store_.paths().join(
           "cache\\dat\\"+sys->id+"-nointro.dat");
       std::string dat;
-      if(!(files_.exists(datPath)&&files_.readText(datPath,dat))){
-        if(!http_) http_=createHttpsClient();
-        netProgress("Baixando DAT No-Intro p/ identificar...");
-        std::vector<std::uint8_t> body;
-        if(http_->get(noIntroDatUrl(sys->thumbSystem),body,
-                      nullptr,16u<<20)){
-          dat.assign(body.begin(),body.end());
-          files_.ensureDir(store_.paths().join("cache\\dat"));
-          files_.writeText(datPath,dat);
-        }
-        netStatus_.clear();
-      }
-      if(!dat.empty()) id=identifyRomInDat(dat,id.crc,id.size);
+      if(files_.exists(datPath)&&files_.readText(datPath,dat)&&
+         !dat.empty())
+        id=identifyRomInDat(dat,id.crc,id.size);
     }
   }
-  coverChoiceId_=id.label();
+  coverChoiceId_=id.matched
+      ?"Baixar pelo nome (CRC so sugere: "+id.canonical+")"
+      :"Baixar pelo nome: variantes do arquivo, sem exigir CRC";
   std::printf("metrone: alterar capa %s: %s\n",g.name.c_str(),
               coverChoiceId_.c_str());
   if(!sys||sys->thumbSystem.empty()){
@@ -63,9 +76,9 @@ void App::openCoverChoice(const Game& g,int retroSystem){
     return;
   }
   if(!http_) http_=createHttpsClient();
-  // 2) Candidatos: nome canonico (CRC) primeiro, variantes
-  // BR/US/EU, boxart/snap/title. So raw (reserva fica p/ o
-  // download automatico), teto de 12 previas.
+  // 2) Candidatos sempre pelo nome: variantes BR/US/EU do
+  // arquivo, boxart/snap/title; canonico do CRC (se casou) como
+  // sugestao extra. So raw, teto de 12 previas.
   std::vector<std::string> names=libretroNameCandidates(
       g.name,g.path,id.canonical);
   std::string display=retroSystem>=0&&
@@ -95,7 +108,8 @@ void App::openCoverChoice(const Game& g,int retroSystem){
     std::string path=store_.paths().join(
         "cache\\escolha\\"+std::string(tid)+"-"+
         std::to_string(coverChoices_.size())+".png");
-    if(!files_.writeText(path,encodePng(prev))) return false;
+    if(!files_.writeText(path,encodePng(shrinkPreview(prev))))
+      return false;
     pngTextureIds_.erase(path);
     coverChoices_.push_back({label,path,raw});
     return true;
@@ -127,21 +141,51 @@ void App::openCoverChoice(const Game& g,int retroSystem){
       }
     }
   }
+  // Download sem congelar: overlay redesenhado entre candidatos
+  // e durante cada download (progresso por bytes), timeout
+  // curto por candidato, cache de acertos p/ nao rebaixar e
+  // teto de tentativas. Sincrono, mas a tela anda o tempo todo.
+  files_.ensureDir(store_.paths().join("cache\\escolha-raw"));
+  int attempts=0;
   for(const char* kind:{"Named_Boxarts","Named_Snaps",
                          "Named_Titles"}){
+    if((int)coverChoices_.size()>=6&&
+       std::string(kind)!="Named_Boxarts") break;
     for(const std::string& name:names){
-      if((int)coverChoices_.size()>=12) break;
+      if((int)coverChoices_.size()>=12||attempts>=18) break;
       std::vector<std::string> urls=libretroThumbUrls(
           sys->thumbSystem,kind,{name});
       if(urls.empty()) continue;
-      netProgress("Buscando capa: "+name+"...");
-      std::vector<std::uint8_t> body;
-      if(!http_->get(urls[0],body,nullptr,8u<<20)||!isPng(body))
-        continue;
-      std::string raw(body.begin(),body.end());
+      std::string rawPath=store_.paths().join(
+          "cache\\escolha-raw\\"+std::string(tid)+"-"+
+          cacheKey(std::string(kind)+"-"+name)+".png");
+      std::string raw;
+      if(files_.exists(rawPath)&&files_.readText(rawPath,raw)&&
+         isPng(std::vector<std::uint8_t>(raw.begin(),raw.end()))){
+        // cache: sem rede, sem travar
+      } else {
+        attempts++;
+        netProgress("Baixar pelo nome: "+name+" ("+
+                    std::to_string(attempts)+")...");
+        std::vector<std::uint8_t> body;
+        std::size_t shown=0;
+        auto prog=[&](std::size_t got,std::size_t){
+          if(got-shown>=64u<<10){
+            shown=got;
+            netProgress("Baixando capa: "+name+" ("+
+                        std::to_string(got>>10)+" KB)");
+          }
+        };
+        if(!http_->get(urls[0],body,prog,8u<<20,4)||!isPng(body))
+          continue;
+        raw.assign(body.begin(),body.end());
+        files_.writeText(rawPath,raw);
+      }
       std::string kindLabel=std::string(kind)=="Named_Boxarts"
           ?"caixa":std::string(kind)=="Named_Snaps"?"tela":"titulo";
-      addCandidate("Libretro: "+name+" ("+kindLabel+")",raw);
+      addCandidate(name==id.canonical&&id.matched
+          ?"Libretro (sugestao CRC): "+name+" ("+kindLabel+")"
+          :"Baixar pelo nome: "+name+" ("+kindLabel+")",raw);
     }
     if((int)coverChoices_.size()>=12) break;
   }

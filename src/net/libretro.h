@@ -19,7 +19,8 @@ namespace metrone {
 // > Brazil), sem repetir.
 std::vector<std::string> libretroNameCandidates(
     const std::string& gameName,const std::string& romPath);
-// Com nome canonico do DAT (CRC): ele vem primeiro.
+// Com nome canonico do DAT (CRC): sugestao extra no fim;
+// baixar pelo nome nao exige casamento por CRC.
 std::vector<std::string> libretroNameCandidates(
     const std::string& gameName,const std::string& romPath,
     const std::string& canonical);

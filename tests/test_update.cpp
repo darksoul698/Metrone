@@ -12,7 +12,7 @@ static int failures=0;
 struct FakeHttp : IHttpClient {
   std::map<std::string,std::vector<std::uint8_t>> routes;
   bool get(const std::string& url,std::vector<std::uint8_t>& out,
-           const HttpProgress&,std::size_t) override {
+           const HttpProgress&,std::size_t,int) override {
     auto it=routes.find(url); if(it==routes.end()) return false;
     out=it->second; return true;
   }

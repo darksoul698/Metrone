@@ -239,3 +239,18 @@ CORRECAO 2026-12-19 22:35 (atualizar biblioteca SOMENTE manual)
   Teste: copie a pasta inteira por cima (sem apagar cache),
   abra - interface imediata com a biblioteca do indice.
   ROM nova so entra apos Configuracoes > Atualizar biblioteca.
+
+AJUSTE 2026-12-19 22:50 (capa libretro PELO NOME, sem exigir CRC)
+  - No modal "Alterar capa", baixar capa do libretro nao exige
+    casamento por CRC: candidatos sao as variantes do nome do
+    arquivo (BR/US/EU), rotulados "Baixar pelo nome".
+  - CRC/DAT em cache vira so sugestao de nome canonico quando
+    casa ("Libretro (sugestao CRC)"); o modal nao baixa DAT.
+  Teste: X num jogo > Alterar capa; mesmo sem casamento de CRC,
+  as previas pelo nome aparecem com faixa, A usa a escolhida.
+  Pacote enxuto: so default.xex, mandar por FTP para dentro de
+  Hdd1:\apps\Metrone\ sobrescrevendo (sem duplicar pasta).
+  - Download de capa sem congelar: overlay de progresso anda
+    entre candidatos e durante o download (KB), timeout curto
+    de 4s por candidato, teto de tentativas, previa menor e
+    cache em cache\escolha-raw (nao rebaixa o que ja baixou).

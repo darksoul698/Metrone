@@ -12,7 +12,7 @@ struct FakeHttp : IHttpClient {
   std::map<std::string,std::vector<std::uint8_t>> routes;
   int calls=0;
   bool get(const std::string& url,std::vector<std::uint8_t>& out,
-           const HttpProgress&,std::size_t) override {
+           const HttpProgress&,std::size_t,int) override {
     calls++;
     auto it=routes.find(url);
     if(it==routes.end()){ err_="HTTP 404"; status_=404; return false; }

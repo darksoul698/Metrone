@@ -18,10 +18,13 @@ struct IHttpClient {
   // GET https, segue redirect (assets do GitHub redirecionam).
   // Retorna false em erro de rede/TLS/HTTP != 200; lastError()
   // diz o motivo curto p/ tela/log. maxBody protege a memoria.
+  // timeoutSec curto p/ candidatos de capa (nao congelar a
+  // interface esperando host lento); padrao 15s p/ OTA/DAT.
   virtual bool get(const std::string& url,
                    std::vector<std::uint8_t>& out,
                    const HttpProgress& progress=nullptr,
-                   std::size_t maxBody=32u<<20)=0;
+                   std::size_t maxBody=32u<<20,
+                   int timeoutSec=15)=0;
   virtual std::string lastError() const { return ""; }
   virtual int lastStatus() const { return 0; }
 };

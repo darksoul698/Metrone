@@ -68,7 +68,8 @@ void setCertTime(br_x509_minimal_context* xc){
         (std::uint32_t)(719528+unixSec/86400),  // dias desde ano 0
                              (std::uint32_t)(unixSec%86400));
 }
-int connectHost(const HttpUrl& u,std::string& error){
+int connectHost(const HttpUrl& u,std::string& error,
+                int timeoutSec){
   char portText[16];
   std::snprintf(portText,sizeof portText,"%d",u.port);
   addrinfo hints{}; hints.ai_family=AF_INET;
@@ -84,7 +85,8 @@ int connectHost(const HttpUrl& u,std::string& error){
   for(addrinfo* ai=res;ai;ai=ai->ai_next){
     fd=::socket(ai->ai_family,ai->ai_socktype,ai->ai_protocol);
     if(fd<0) continue;
-    timeval tv{}; tv.tv_sec=15; tv.tv_usec=0;
+    timeval tv{}; tv.tv_sec=timeoutSec>0?timeoutSec:15;
+    tv.tv_usec=0;
     setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof tv);
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&tv,sizeof tv);
     if(::connect(fd,ai->ai_addr,ai->ai_addrlen)==0) break;
@@ -99,7 +101,7 @@ bool HttpsBearSsl::getOnce(const std::string& url,
                            std::vector<std::uint8_t>& out,
                            std::string& redirect,
                            const HttpProgress& progress,
-                           std::size_t maxBody){
+                           std::size_t maxBody,int timeoutSec){
   out.clear(); redirect.clear();
   HttpUrl u=parseHttpUrl(url);
   if(!u.valid||!u.tls){
@@ -108,7 +110,7 @@ bool HttpsBearSsl::getOnce(const std::string& url,
   }
   std::printf("metrone: https GET %s%s\n",u.host.c_str(),
               u.path.c_str());
-  int fd=connectHost(u,error_);
+  int fd=connectHost(u,error_,timeoutSec);
   if(fd<0){ std::printf("metrone: %s\n",error_.c_str()); return false; }
   br_ssl_client_context sc;
   br_x509_minimal_context xc;
@@ -183,12 +185,13 @@ bool HttpsBearSsl::getOnce(const std::string& url,
 bool HttpsBearSsl::get(const std::string& url,
                        std::vector<std::uint8_t>& out,
                        const HttpProgress& progress,
-                       std::size_t maxBody){
+                       std::size_t maxBody,int timeoutSec){
   error_.clear(); status_=0;
   std::string current=url;
   for(int hop=0;hop<6;hop++){
     std::string redirect;
-    if(!getOnce(current,out,redirect,progress,maxBody))
+    if(!getOnce(current,out,redirect,progress,maxBody,
+                timeoutSec))
       return false;
     if(redirect.empty()) return true;
     std::printf("metrone: redirect -> %s\n",redirect.c_str());

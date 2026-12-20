@@ -200,13 +200,25 @@ int main(){
     CHECK(id.label().find("CRC")!=std::string::npos);
     RomIdentity miss=identifyRomInDat(dat,crc^1,rom.size());
     CHECK(!miss.matched&&miss.confidence==0);
+    // Baixar pelo nome nao exige CRC: variantes do arquivo vem
+    // primeiro, canonico do CRC e so sugestao extra; sem
+    // casamento, os candidatos pelo nome continuam completos.
     auto names=libretroNameCandidates("Vectorman",
         "roms/Genesis/Vectorman.SMD",id.canonical);
-    CHECK(!names.empty()&&names[0]==id.canonical);
-    bool br=false;
-    for(const std::string& n:names)
+    CHECK(!names.empty()&&names[0]=="Vectorman");
+    bool br=false,canon=false;
+    for(const std::string& n:names){
       if(n=="Vectorman (Brazil)") br=true;
-    CHECK(br);
+      if(n==id.canonical) canon=true;
+    }
+    CHECK(br&&canon);
+    auto semCrc=libretroNameCandidates("Vectorman",
+        "roms/Genesis/Vectorman.SMD",miss.canonical);
+    CHECK(semCrc.size()>=5&&semCrc[0]=="Vectorman");
+    bool usa=false;
+    for(const std::string& n:semCrc)
+      if(n=="Vectorman (USA, Europe)") usa=true;
+    CHECK(usa);
   }
   if(failures){ std::printf("%d falhas\n",failures); return 1; }
   std::printf("library_scan OK\n");

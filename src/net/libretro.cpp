@@ -48,10 +48,12 @@ std::vector<std::string> libretroNameCandidates(
 std::vector<std::string> libretroNameCandidates(
     const std::string& gameName,const std::string& romPath,
     const std::string& canonical){
-  std::vector<std::string> out;
-  if(!canonical.empty()) out.push_back(canonical);
-  for(const std::string& n:libretroNameCandidates(gameName,romPath))
-    addUnique(out,n);
+  // Baixar pelo nome nao exige CRC (dono 2026-12-19): variantes
+  // do nome do arquivo sempre vem primeiro; o canonico do DAT,
+  // quando o CRC casa, entra so como sugestao extra no fim.
+  std::vector<std::string> out=
+      libretroNameCandidates(gameName,romPath);
+  if(!canonical.empty()) addUnique(out,canonical);
   return out;
 }
 static std::string repoName(const std::string& thumbSystem){
@@ -158,10 +160,18 @@ LibretroArtResult downloadLibretroArt(
        have.size()>8&&
        isPng(std::vector<std::uint8_t>(have.begin(),have.end())))
       return true;  // cache: uma vez por jogo
+    int attempt=0;
     for(const std::string& url:
           libretroThumbUrls(sys->thumbSystem,kind,names)){
+      if(++attempt>18) break;  // teto: nao congelar a interface
+      say("buscando "+kind+" ("+std::to_string(attempt)+")...");
       std::vector<std::uint8_t> body;
-      if(!http.get(url,body,nullptr,8u<<20)) continue;
+      std::size_t shown=0;
+      auto prog=[&](std::size_t got,std::size_t){
+        if(got-shown>=64u<<10){ shown=got;
+          say("baixando ("+std::to_string(got>>10)+" KB)..."); }
+      };
+      if(!http.get(url,body,prog,8u<<20,4)) continue;
       if(isPng(body)){
         if(files.writeText(dest,
               std::string(body.begin(),body.end()))){
@@ -180,7 +190,7 @@ LibretroArtResult downloadLibretroArt(
         std::string base=url.substr(0,url.rfind('/')+1);
         std::vector<std::uint8_t> body2;
         if(http.get(base+percentEncode(target),body2,nullptr,
-                    8u<<20)&&isPng(body2))
+                    8u<<20,4)&&isPng(body2))
           return files.writeText(dest,
               std::string(body2.begin(),body2.end()));
       }
@@ -212,7 +222,7 @@ LibretroArtResult downloadLibretroArt(
       if(!(files.exists(datPath)&&files.readText(datPath,dat))){
         std::vector<std::uint8_t> body;
         if(http.get(libretroDatUrl(k.kind,sys->thumbSystem),body,
-                    nullptr,4u<<20)){
+                    nullptr,4u<<20,8)){
           dat.assign(body.begin(),body.end());
           files.writeText(datPath,dat);
         }
