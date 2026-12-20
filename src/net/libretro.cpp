@@ -39,10 +39,19 @@ std::vector<std::string> libretroNameCandidates(
   addUnique(out,fix(stem));
   addUnique(out,fix(gameName));
   std::string base=cleanTitle(gameName.empty()?stem:gameName);
-  static const char* regions[]={"(USA)","(USA, Europe)","(World)",
-      "(Europe)","(Japan)","(Brazil)","(USA, Brazil)"};
+  static const char* regions[]={"(Brazil)","(USA)","(Europe)",
+      "(USA, Europe)","(World)","(Japan)","(USA, Brazil)"};
   for(const char* r:regions) addUnique(out,fix(base+" "+r));
   addUnique(out,fix(base));
+  return out;
+}
+std::vector<std::string> libretroNameCandidates(
+    const std::string& gameName,const std::string& romPath,
+    const std::string& canonical){
+  std::vector<std::string> out;
+  if(!canonical.empty()) out.push_back(canonical);
+  for(const std::string& n:libretroNameCandidates(gameName,romPath))
+    addUnique(out,n);
   return out;
 }
 static std::string repoName(const std::string& thumbSystem){

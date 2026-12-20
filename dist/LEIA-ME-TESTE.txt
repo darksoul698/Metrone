@@ -1,0 +1,229 @@
+Metrone - teste no console (layout adotado em 2026-12-16)
+==========================================================
+
+O QUE E
+  Dashboard nova do zero, somente xsdk. Estante navegavel com
+  dados falsos (M1), wallpaper, fonte/faixas externas, estado
+  legivel na raiz. Nao substitui sua dash atual.
+
+ONDE COPIAR
+  Copie a pasta Metrone INTEIRA do zip (nao so o default.xex:
+  sem assets\ a fonte e as faixas caem em fallback e a tela
+  fica sem texto) para uma pasta propria, ex.:
+    Hdd1:\apps\Metrone\
+  ou no USB. NAO mexa no launch.ini e NAO apague Aurora/Series360.
+
+LAYOUT (pasta unica autossuficiente)
+  default.xex            executavel (metrone.xex e o mesmo arquivo)
+  config.ini             config unica, editavel
+  LEIA-ME-TESTE.txt      este arquivo
+  assets\fontes\*.bin    fontes (OTA pode trocar)
+  assets\faixas\*.bin    faixas laterais (OTA pode trocar)
+  assets\icones\         atlas de icones (OTA pode trocar)
+  assets\sons\padrao\    sons da interface (OTA pode trocar)
+  capas\ fundos\ cache\  cache por TitleID (OTA nunca apaga)
+  colecoes.txt           estado: nasce so quando a funcao e usada
+  recentes.txt           idem (gravado ao lancar um jogo)
+  tempo.txt pastas.txt nomes.txt
+                         estado legivel, editavel por FTP
+  metrone.log            log ao lado do .xex
+  retorno.txt            marcador de retorno (quando usado)
+  ota_boot_pending.txt   marcador do OTA (quando atualizar)
+  O OTA so troca default.xex e assets\. Config, estado .txt e
+  caches capas/fundos/cache sao preservados. Sem segredo em texto.
+
+IMPORTAR DO SERIES360 (opcional, somente leitura)
+  No config.ini, aponte a pasta instalada dele, ex.:
+    importar_series360=Hdd1:\apps\Series360
+  Na abertura o Metrone mescla colecoes/recentes/tempo/pastas/
+  nomes e chaves equivalentes (faixa, fundoanimado, resolucao720,
+  textocompacto, cor, fonte), sem escrever nada na pasta dele e
+  sem importar capas/fundos/assets dele. Um marcador
+  importado_series360.txt evita reimportar a cada boot. Vazio =
+  desligado (padrao).
+
+COMO LANCAR
+  Pelo Aurora (File Manager) ou XeXMenu, abra default.xex.
+  Abertura propria do Metrone por ~1,2 s (nome com fade sobre
+  fundo escuro), depois a estante com duas fileiras inteiras.
+
+O QUE OBSERVAR (anote/fotografe)
+  1. Abriu sem travar? Fundo + fileiras de blocos?
+  2. "Continuar jogando" e "Favoritos" ACIMA das fileiras?
+  3. Nome dentro do bloco, sem vazar p/ o vizinho (reticencias)?
+  4. Capas coloridas variadas com inicial, faixa lateral?
+  5. Foco maior (1.25x) com borda branca bem visivel?
+  6. Baixo desce p/ Favoritos, cima volta, coluna mantida?
+     Segurar a direcao repete; rolagem acompanha nas fileiras
+     de baixo (Atalhos/Mais jogados/Adicionados)?
+  7. Y abre a biblioteca (grade)? B volta?
+     Em jogo retro, Y abre o Modal de melhorias (shader, 16:9,
+     patch, controle) e A grava autoboot.ini + lanca o Salvia
+     (Hdd1:\Apps\Salvia360). Pacote p/ jogar ja: salvia-jogar.zip
+  8. Com importar_series360 ligado: colecoes/recentes vieram?
+  9. Algum bloco/texto espelhado, cortado ou cor trocada?
+
+COMO VOLTAR
+  Back na tela inicial sai e volta para quem lancou.
+  Guia > Xbox Home tambem sai. Se travar: desligue no botao,
+  sua dash padrao continua intacta.
+
+LOG
+  default.log/metrone.log ao lado do .xex diz a etapa e o erro.
+  Esperado com a pasta completa: "fonte do arquivo" e NENHUMA
+  linha "ausente/corrompida". Se aparecer, faltou copiar assets\.
+
+LIMITES CONHECIDOS
+  - Catalogo falso (varredura real/capas = M3); estado ja e lido
+    e aplicado (favoritos/ocultos/colecoes/recentes/nomes/tempo).
+  - OTA, rede e XAM original: logica pronta, backend nao ligado.
+  - Retro/Salvia: autoboot+Modal Y prontos; retorno p/ dash de
+    origem exige patch no core (sem patch, dash padrao).
+  - Icones Fluent empacotados, ainda nao desenhados na tela.
+
+ABA RETRO (2026-12-19)
+  RB na home entra na aba Retro; B volta. A joga (Salvia),
+  Y opcoes (com miniatura do cartucho), X gera executavel+capa
+  soltos em Hdd1:\Games\Retro (capa.png com logo do Salvia +
+  <TitleID>.bin, tudo gerado no console, sem PC).
+  Pasta gerada (correcao 2026-12-19, um componente por nivel,
+  sem barra): Hdd1:\Games\Retro\<Sistema limpo>\<Jogo>\ com
+  capa.png + <TitleID>.bin + default.xex + rom.txt na mesma
+  pasta. Ex.: Hdd1:\Games\Retro\Megadrive\Vectorman\capa.png
+  ("Megadrive / Genesis" da fileira vira so "Megadrive" na
+  pasta; o nome completo segue na tela/capa). Capa antiga pode
+  estar na pasta aninhada Hdd1:\Games\Retro\Megadrive \
+  Genesis\Vectorman\ -- gerar de novo com X cria a pasta limpa;
+  a antiga nao e apagada sozinha.
+  biblioteca.txt de exemplo (Vectorman) e rom-stub.xex vao
+  ao lado do default.xex. Sair do jogo volta p/ a dash padrao
+  (hoje Series360); ao reabrir o Metrone, ele restaura a aba
+  Retro com o jogo focado. Ciclo completo sem outra dash so
+  com o Metrone como padrao no DashLaunch. Passo a passo e
+  checklist de paridade visual Series360 em docs/RETRO.md.
+
+ABA RETRO: NOMES E DADOS DO SALVIA (2026-12-19)
+  Fileiras com nome no formato original do console
+  (Megadrive / Genesis, Super Nintendo / Super Famicom...),
+  lido do name= em Salvia360\config\<emu>.cfg quando existe.
+  Ao lado do titulo: proporcao/resolucao/midia/botoes do
+  console. No Modal Y, selos [save] [state - continuar]
+  [cheats] [opcoes do core] conforme os arquivos que ja
+  existem na sua pasta do Salvia. Somente leitura: nada da
+  pasta dele e alterado. Arte title/background/box2d e
+  localizada; desenhar PNG e o proximo passo.
+
+BIBLIOTECA NUMA TELA SO (2026-12-19, foto do Series360)
+  Y na home abre a Biblioteca; RB cai direto na categoria
+  Emuladores. Sem navegacao por RB/LB: categorias a esquerda
+  (Todos, Favoritos, Xbox 360, Arcade, Xbox Original, SEGA,
+  Aplicativos, Emuladores, Homebrew, Kinect, um sistema retro
+  por vez, Ocultos) com contagem, grade de 6 colunas de capas,
+  nome+categoria do focado embaixo.
+  LT/RT troca categoria; Y mostra/esconde categorias; esquerda
+  da 1a coluna entra nas categorias e A volta pras capas; cima
+  da 1a fileira sobe p/ o topo (Inicio/Biblioteca/Config,
+  Buscar na biblioteca, Ordenar A-Z/Recentes/Mais jogados/
+  Tamanho/Plataforma). Busca usa o teclado do sistema (XAM);
+  sem backend, avisa na tela.
+  X abre opcoes do jogo (jogar, detalhes, gerar executavel+capa
+  se retro, favorito, ocultar, opcoes retro). Start ou Config
+  no topo abre as opcoes gerais. B volta p/ a home.
+  Indicador de armazenamento no pe das categorias quando a
+  API do console responde. Sair de jogo retro e reabrir o
+  Metrone restaura categoria + jogo focado na Biblioteca.
+
+
+REDE (2026-12-19): DOWNLOAD LIBRETRO + OTA + Y
+  - Gerar executavel+capa sem arte local baixa capa/fundo/
+    descricao do libretro direto no console (cache em
+    capas\ fundos\ cache\ por TitleID, uma vez por jogo).
+    retro_baixar_capas=0 no config.ini desliga.
+  - Y na Biblioteca/modal abre as opcoes retro do jogo focado
+    (log no metrone.log; aviso na tela se nao for retro).
+  - Configuracoes: X verifica atualizacao no GitHub, A baixa
+    e confere SHA-256, A aplica com backup/rollback.
+  - Precisa rede no console e data/hora certas (certificado).
+    Falha vira aviso curto + log, nunca tela preta.
+
+
+TRAPACAS / CHEATS TRADUZIDOS (2026-12-19)
+  X no jogo retro > Trapacas (cheats): lista do .cht que o
+  Salvia baixou (data\cheats\<core>\<rom>.cht), descricao em
+  portugues (vida infinita, invencibilidade, selecionar
+  fase...). A liga/desliga gravando no proprio .cht; B volta.
+  Sem .cht, a tela mostra o caminho esperado e como baixar
+  no Salvia (menu Cheats > Download cheats). Aviso: o Salvia
+  pode comecar as trapacas desligadas a cada carga do jogo.
+
+
+BIBLIOTECA AUTOMATICA + CAPAS (2026-12-19) - TESTE RAPIDO
+  1. Copie a pasta Metrone nova por cima em Hdd1:\apps\Metrone\
+     (pasta inteira, nao so o default.xex).
+  2. ROM nova: copie para a pasta do sistema no Salvia, ex.
+     Hdd1:\Apps\Salvia360\roms\Genesis\  (Mega Drive)
+     Hdd1:\Apps\Salvia360\roms\snes\     (Super Nintendo)
+     Nao precisa editar biblioteca.txt (virou complemento).
+  3. Abra o Metrone: ele varre as pastas roms do Salvia
+     sozinho (rom_directory de cada config\<emu>.cfg) e monta
+     a Biblioteca. Se ja tinha indice, abre rapido e revarre
+     logo em seguida; aviso diz quantos jogos entraram.
+  4. Nao apareceu? Start/engrenagem > Configuracoes >
+     "Atualizar biblioteca". A tela mostra o total
+     (ex. "biblioteca atualizada: 42 jogos em 6 sistemas").
+  5. Capa no tile: vem da arte do Salvia (images.bin do
+     scraper), da capa baixada do libretro ou da capa gerada.
+     X no jogo > Gerar executavel + capa atualiza o tile NA
+     HORA, sem reabrir. Caixa horizontal (SNES) entra inteira
+     sem deformar, sobre fundo desfocado da propria arte.
+  6. Biblioteca vazia ou capa nao atualizou? Mande o
+     metrone.log da pasta do Metrone (linhas "biblioteca...").
+
+CORRECAO 2026-12-19 (biblioteca so arcade)
+  Varredura nao filtra mais por extensao: arquivo na pasta do
+  sistema que nao e BIOS/lixo/auxiliar entra (.SMD maiusculo,
+  .smc, .nes, ZIP...). rom_directory game:\/relativo resolve
+  p/ a pasta do Salvia e roms\<sistema> e varrida sempre.
+  Se algum sistema vier vazio: Configuracoes > Atualizar
+  biblioteca e mandar o metrone.log (linhas "biblioteca <sistema>:
+  pasta ... vistos/aceitos/rejeitados").
+
+CORRECAO 2026-12-19 (so aparecia o Vectorman) - TESTE CURTO
+  Build desta versao: Dec 19 2026 23:11:10 (aparece na tela
+  de Configuracoes; e a hora do build, nao a do console).
+  O que mudou:
+  - Varredura que acha 0 jogos nas pastas do Salvia NAO apaga
+    mais a biblioteca boa nem sobrescreve o indice
+    (cache\biblioteca-index.txt). Mantem a anterior e avisa.
+  - rom_directory pelado no cfg (ex.: rom_directory = fbneo)
+    resolve p/ Hdd1:\Apps\Salvia360\roms\fbneo.
+  - Configuracoes mostra diagnostico da biblioteca na tela:
+    total da varredura, build e, p/ sistema que falhou, a
+    pasta tentada e o motivo (nao listou / 0 vistos).
+  Teste:
+  1. Copie a pasta Metrone INTEIRA do zip por cima em
+     Hdd1:\apps\Metrone\ (nao apague a pasta cache de la).
+  2. Abra o Metrone e confira a Biblioteca.
+  3. Se vier so o Vectorman (ou faltar sistema): Start/
+     engrenagem > Configuracoes > "Atualizar biblioteca" e
+     mande FOTO da tela com o diagnostico (linhas amarelas/
+     claras no rodape). Nao precisa mandar o metrone.log.
+  4. Confira na foto o build Dec 19 2026 23:11:10 p/ ter
+     certeza de que e o pacote novo rodando.
+
+CAPAS COM FAIXA + ALTERAR CAPA (2026-12-19 22:25) - TESTE CURTO
+  - Toda capa do tile sai COM faixa do console + logo: arte do
+    scraper/Salvia (images.bin/box2d/cart) primeiro; so sem ela
+    entra a arte baixada do libretro. Composta e gravada em
+    cache\capas-faixa\<TitleID>.png (log "faixa gravada").
+    Capa limpa so com retro_faixa_capa=0 no config.ini.
+  - X no jogo: "Gerar executavel" gera SO stub+rom.txt, sem
+    mexer na capa. "Alterar capa" abre a escolha: candidata do
+    scraper primeiro, depois libretro identificado pelo CRC da
+    ROM (DAT No-Intro em cache\dat) ou variantes BR/US/EU,
+    previa ja com faixa. Esquerda/direita troca, A usa esta
+    capa (grava e o tile atualiza na hora), B volta sem mudar.
+  Teste: copie a pasta inteira por cima (sem apagar cache),
+  abra a Biblioteca (tiles ja com faixa), X num jogo >
+  Alterar capa, confira a identificacao (nome canonico + CRC)
+  e as previas com faixa, A numa e veja o tile trocar.

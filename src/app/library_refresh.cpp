@@ -1,5 +1,7 @@
 #include "app/app.h"
 #include <cstdio>
+#include "theme/theme.h"
+#include "render/text.h"
 // Biblioteca automatica no App: abertura pelo indice (rapida),
 // revarredura automatica logo depois do splash e comando manual
 // em Configuracoes > Atualizar biblioteca. biblioteca.txt e so
@@ -18,6 +20,7 @@ void App::loadRetroLibraryInitial(){
       complementLibrary(files_,config_),{},false);
   retroTab_=r.systems;
   libraryStatus_=r.message;
+  libraryDiag_=r.diagnostic;
   // Indice abre rapido; a revarredura automatica roda logo apos
   // a abertura e pega ROM/capa nova sem o dono fazer nada.
   pendingLibraryRescan_=r.fromCache?150:-1;
@@ -48,9 +51,38 @@ void App::refreshRetroLibrary(bool forceScan,bool announce){
       config_.retroRunners[s.id]=s.coreFile;
   }
   libraryStatus_=r.message;
-  if(announce||r.added>0||r.removed>0) retroStatus_=r.message;
+  libraryDiag_=r.diagnostic;
+  if(announce||r.added>0||r.removed>0||r.scanEmptyKept)
+    retroStatus_=r.message;
   rebuildLibrary();
   std::printf("metrone: %s\n",r.message.c_str());
+}
+// Diagnostico da biblioteca no rodape de Configuracoes: foto
+// da TV substitui o metrone.log (2026-12-19). 1a linha e o
+// aviso; depois total/build e sistemas que falharam.
+void App::drawLibraryDiag(QuadBatcher& batch){
+  namespace th=theme;
+  float y=532;
+  size_t pos=0;
+  bool first=true;
+  while(pos<=libraryDiag_.size()&&y<688){
+    size_t nl=libraryDiag_.find('\n',pos);
+    std::string line=libraryDiag_.substr(
+        pos,nl==std::string::npos?std::string::npos:nl-pos);
+    if(!line.empty())
+      drawTextQuads(batch,assets_.font(),first?17:15,
+          truncateText(assets_.font(),first?17:15,line,1180),
+          th::kMarginX,y,first?0xFFFFFF00u:0xFFD7E2EEu,
+          fontTextureId_);
+    y+=first?24:21;
+    first=false;
+    if(nl==std::string::npos) break;
+    pos=nl+1;
+  }
+  if(!otaStatus_.empty()&&y<688)
+    drawTextQuads(batch,assets_.font(),15,
+        truncateText(assets_.font(),15,otaStatus_,1180),
+        th::kMarginX,y,0xFFFFFF00u,fontTextureId_);
 }
 void App::invalidateCoverTextures(const Game& before,
                                   const Game& after){

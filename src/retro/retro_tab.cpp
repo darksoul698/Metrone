@@ -528,7 +528,7 @@ std::string retroGameFolderName(const std::string& name){
 }
 RetroGenerateResult generateRetroShortcut(
     IStateFiles& files,const Config& cfg,const Game& game,
-    const RetroTabSystem& sys){
+    const RetroTabSystem& sys,bool withCover){
   const std::string& display=sys.display;
   RetroGenerateResult r;
   r.dir=cfg.retroOutputDir+"\\"+retroSystemFolderName(display)+
@@ -582,6 +582,14 @@ RetroGenerateResult generateRetroShortcut(
     }
     r.created=true;
   }
+  if(!withCover){
+    r.ok=true;
+    r.message=std::string(existed?"executavel ja existia: "
+                                  :"executavel gerado: ")+r.dir+
+              " (capa nao alterada; use Alterar capa)";
+    std::printf("metrone: %s\n",r.message.c_str());
+    return r;
+  }
   // Capa completa no app: logo do Salvia dele + arte
   // box2d/cartucho/snap, faixa quadriculada, capa.png + S3DV.
   RgbaImage logo,art;
@@ -598,20 +606,42 @@ RetroGenerateResult generateRetroShortcut(
   else if(readArtPng(files,game.backgroundPath,art))
     artKind="snap";
   else findSalviaArt(files,cfg,game,sys,art,artKind);
-  RgbaImage cover=composeRetroCover(game.systemId,display,
-                                    game.name,logo,art);
+  // Capa ja composta (cache capas-faixa ou capa.png gerada,
+  // 424x600) nao ganha faixa de novo.
+  bool alreadyFaixa=art.valid()&&art.w==424&&art.h==600&&
+    (game.coverPath.find("capas-faixa")!=std::string::npos||
+     game.coverPath.find("capa.png")!=std::string::npos);
+  if(alreadyFaixa) artKind="faixa-cache";
+  RgbaImage cover=alreadyFaixa&&cfg.retroCoverBanner
+      ?art:composeRetroCover(game.systemId,display,
+                             game.name,logo,art);
   char tidHex[16];
   std::snprintf(tidHex,sizeof tidHex,"%08X",
                 retroTitleId(game.systemId,game.name));
-  bool coverOk=cover.valid()&&
-    files.writeText(devDir+"\\capa.png",encodePng(cover))&&
-    files.writeText(devDir+"\\"+tidHex+".bin",packS3dv(cover));
+  // Grava e CONFERE lendo de volta: faixa que nao gravou tem que
+  // dizer onde e por que (bug 2026-12-19 22:25), nao sumir.
+  std::string png=encodePng(cover), s3dv=packS3dv(cover);
+  std::string capaPath=devDir+"\\capa.png";
+  std::string binPath=devDir+"\\"+tidHex+".bin";
+  std::string back;
+  bool pngOk=cover.valid()&&!png.empty()&&
+    files.writeText(capaPath,png)&&
+    files.readText(capaPath,back)&&back.size()==png.size();
+  bool binOk=!s3dv.empty()&&files.writeText(binPath,s3dv)&&
+    files.readText(binPath,back)&&back.size()==s3dv.size();
+  bool coverOk=pngOk&&binOk;
+  std::printf("metrone: capa faixa %s -> %s\\capa.png %s "
+              "(%u bytes), %s.bin %s (%u bytes), logo %s arte %s\n",
+              game.name.c_str(),r.dir.c_str(),
+              pngOk?"gravada":"FALHOU",(unsigned)png.size(),tidHex,
+              binOk?"gravado":"FALHOU",(unsigned)s3dv.size(),
+              hasLogo?"Salvia":"texto",artKind);
   r.ok=true;
   r.message=std::string(existed?"ja existia, capa regerada: "
                                 :"executavel+capa gerados: ")+
             r.dir+" (logo "+(hasLogo?"do Salvia":"texto")+
             ", arte "+artKind+
-            (coverOk?")":", CAPA FALHOU)");
+            (coverOk?")":", CAPA FALHOU em "+r.dir+"\\capa.png)");
   if(std::string(artKind)=="procedural")
     r.message+="; sem arte (ver metrone.log)";
   if(!coverOk) r.ok=false;

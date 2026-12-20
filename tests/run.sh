@@ -12,7 +12,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_main.cpp \
   src/ui/shelf.cpp src/ui/cover.cpp src/ui/grid.cpp src/ui/wallpaper.cpp \
   src/ui/screens.cpp src/ui/library.cpp src/system/system_ui.cpp \
   src/system/settings_menu.cpp src/retro/systems.cpp \
-  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp src/paths/state.cpp src/app/app.cpp src/app/library_screen.cpp src/app/library_refresh.cpp \
+  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp src/retro/library_diag.cpp src/retro/library_index.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/rom_id.cpp src/retro/cheats.cpp src/paths/state.cpp src/app/app.cpp src/app/library_screen.cpp src/app/library_refresh.cpp src/app/cover_choice.cpp \
   -o /tmp/metrone_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_update.cpp \
   src/config/config.cpp src/config/layout.cpp \
@@ -30,7 +30,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_system.cpp \
   -o /tmp/metrone_system_tests
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_retro.cpp \
   src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
-  src/retro/systems.cpp src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp \
+  src/retro/systems.cpp src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp src/retro/library_diag.cpp src/retro/library_index.cpp src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/rom_id.cpp src/retro/cheats.cpp \
   src/paths/state.cpp src/ui/screens.cpp src/ui/library.cpp src/ui/grid.cpp \
   src/system/settings_menu.cpp \
   -o /tmp/metrone_retro_tests
@@ -42,7 +42,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_library.cpp \
   src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
   src/ui/library.cpp src/retro/systems.cpp src/retro/retro.cpp \
   src/retro/autoboot.cpp src/retro/retro_tab.cpp \
-  src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp src/paths/state.cpp \
+  src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/rom_id.cpp src/retro/cheats.cpp src/paths/state.cpp \
   -o /tmp/metrone_library_tests
 /tmp/metrone_library_tests
 /tmp/metrone_paths_tests
@@ -60,9 +60,15 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_paths.cpp \
 g++ -std=c++17 -Wall -Wextra -Isrc tests/test_net.cpp \
   src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
   src/net/http.cpp src/net/libretro.cpp src/retro/systems.cpp \
-  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp \
-  src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp src/paths/state.cpp \
+  src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp src/retro/library_diag.cpp src/retro/library_index.cpp \
+  src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/rom_id.cpp src/retro/cheats.cpp src/paths/state.cpp \
   src/ui/screens.cpp src/ui/library.cpp src/ui/grid.cpp \
   src/system/settings_menu.cpp \
   -o /tmp/metrone_net_tests
 /tmp/metrone_net_tests
+g++ -std=c++17 -Wall -Wextra -Isrc tests/test_library_scan.cpp \
+  src/net/http.cpp src/net/libretro.cpp src/config/config.cpp src/config/layout.cpp src/data/catalog.cpp \
+  src/retro/systems.cpp src/retro/retro.cpp src/retro/autoboot.cpp src/retro/retro_tab.cpp src/retro/library_scan.cpp src/retro/library_diag.cpp src/retro/library_index.cpp \
+  src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/rom_id.cpp src/retro/cheats.cpp src/paths/state.cpp \
+  -o /tmp/metrone_library_scan_tests
+/tmp/metrone_library_scan_tests

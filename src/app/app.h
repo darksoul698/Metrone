@@ -35,6 +35,12 @@ class App {
   // Modal de trapacas sobre o modal do jogo: lista do .cht do
   // Salvia, A liga/desliga gravando cheatN_enable no arquivo.
   void openCheatModal(const Game& g);
+  // Modal Alterar capa: scraper primeiro; libretro por CRC/nome
+  // com previa COM faixa, A grava e atualiza o tile, B volta.
+  struct CoverChoice{ std::string label,previewPath,rawBytes; };
+  void openCoverChoice(const Game& g,int retroSystem);
+  void drawCoverChoice(QuadBatcher& batch);
+  bool coverChoiceFrame(const PadState& pad);
   void drawCheatModal(QuadBatcher& batch);
   void rebuildLibrary();
   const LibraryItem* focusedLibraryItem() const;
@@ -54,7 +60,7 @@ class App {
   // Rede (2026-12-19): download libretro + OTA GitHub.
   void netProgress(const std::string& msg);  // overlay + frame
   LibretroArtResult ensureLibretroArt(const Game& g);
-  RetroGenerateResult generateWithArt(const Game& g,
+  RetroGenerateResult generateExecutable(const Game& g,
                                       const RetroTabSystem& sys);
   void openRetroModal(const Game& g,const char* origem);
   void otaFrame(bool xEdge,bool aEdge);  // Configuracoes: X/A
@@ -62,6 +68,7 @@ class App {
   // depois e comando em Configuracoes > Atualizar biblioteca.
   void loadRetroLibraryInitial();
   void refreshRetroLibrary(bool forceScan,bool announce);
+  void drawLibraryDiag(QuadBatcher& batch);  // rodape Config.
   void invalidateCoverTextures(const Game& before,
                                const Game& after);
   std::unique_ptr<IHttpClient> http_;
@@ -92,6 +99,10 @@ class App {
   std::vector<LibraryCategory> libCats_;
   bool gameModalOpen_=false; int gameModalField_=0;
   bool cheatModalOpen_=false; int cheatModalField_=0;
+  bool coverChoiceOpen_=false; int coverChoiceField_=0;
+  std::vector<CoverChoice> coverChoices_;
+  std::string coverChoiceGame_,coverChoiceId_,coverChoiceStatus_;
+  Game coverChoiceTarget_; int coverChoiceSystem_=-1;
   std::vector<CheatEntry> cheatEntries_;
   std::string cheatPath_, cheatGameName_, cheatStatus_;
   StorageInfo storage_;
@@ -99,6 +110,7 @@ class App {
   std::vector<RetroTabSystem> retroTab_;  // varredura Salvia+complemento
   std::string retroStatus_;        // aviso da aba (X gerou/falhou)
   std::string libraryStatus_;      // resultado da atualizacao
+  std::string libraryDiag_;        // diagnostico multi-linha
   int pendingLibraryRescan_=-1;    // frames ate revarrer (cache)
   bool retroModalOpen_=false;
   int retroModalField_=0;

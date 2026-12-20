@@ -205,8 +205,10 @@ std::vector<LibraryOption> libraryGameOptions(const Game& g){
       {"jogar","Jogar","Jogo",icon::kPlay},
       {"detalhes","Detalhes","Jogo",icon::kInfo}};
   if(g.platform==Platform::Retro){
-    out.push_back({"gerar","Gerar executavel + capa","Jogo",
+    out.push_back({"gerar","Gerar executavel","Jogo",
                    icon::kDownload});
+    out.push_back({"alterarcapa","Alterar capa","Aparencia",
+                   icon::kImage});
     // Trapacas do .cht do Salvia, descricao traduzida (cheats.h).
     out.push_back({"trapacas",
         g.hasCheat?"Trapacas (cheats)":"Trapacas (sem .cht)",

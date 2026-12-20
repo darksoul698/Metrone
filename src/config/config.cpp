@@ -90,6 +90,7 @@ Config parseConfig(const std::string& text){
     else if(k=="retro_pasta_base"&&!v.empty()) c.retroBase=v;
     else if(k=="retro_retroarch"&&!v.empty()) c.retroArch=v;
     else if(k=="retro_baixar_capas"&&has) c.retroDownloadCovers=n!=0;
+    else if(k=="retro_faixa_capa"&&has) c.retroCoverBanner=n!=0;
     else if(k=="retro_modo") c.retroAutoboot=v!="launchdata";
     else if(k=="retro_cores_pasta"&&!v.empty()) c.retroCoresDir=v;
     else if(k=="retro_runner"&&!v.empty()) c.retroRunner=v;
@@ -144,6 +145,7 @@ std::string serializeConfig(const Config& c){
   o<<"retro_pasta_base="<<c.retroBase<<"\n";
   o<<"retro_retroarch="<<c.retroArch<<"\n";
   o<<"retro_baixar_capas="<<(c.retroDownloadCovers?1:0)<<"\n";
+  o<<"retro_faixa_capa="<<(c.retroCoverBanner?1:0)<<"\n";
   for(const auto& kv:c.retroCores)
     o<<"retro_core_"<<kv.first<<"="<<kv.second<<"\n";
   o<<"retro_modo="<<(c.retroAutoboot?"autoboot":"launchdata")<<"\n";

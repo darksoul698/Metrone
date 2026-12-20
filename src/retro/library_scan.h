@@ -22,12 +22,39 @@ struct RetroLibraryLoadResult {
   int removed=0;
   bool fromCache=false;
   bool scanned=false;
-  std::string message;  // curto p/ tela/log
+  // Varredura achou 0 jogos nas pastas e havia biblioteca
+  // anterior/indice: manteve a anterior, indice NAO sobrescrito
+  // (bug 2026-12-19: so o Vectorman do complemento sobrava).
+  bool scanEmptyKept=false;
+  std::string message;     // curto p/ tela/log
+  std::string diagnostic;  // multi-linha p/ Configuracoes (TV)
 };
+// Resumo por sistema da varredura, p/ diagnostico na tela sem
+// precisar pegar o metrone.log com pendrive.
+struct RetroScanDiag {
+  std::string id;
+  std::string mainDir;  // 1a pasta tentada (rom_directory)
+  int seen=0,accepted=0,listFail=0;
+  bool fromConfig=false;  // aba do salvia.cfg (nao so reserva)
+};
+// Carimbo do build (data/hora da compilacao), p/ o dono
+// confirmar na tela que esta rodando o pacote novo.
+std::string metroneBuildStamp();
+// Linhas legiveis na TV: total da varredura + build + sistemas
+// da config que falharam (pasta tentada e motivo).
+std::string buildRetroScanDiagnostic(
+    const std::string& headline,int scannedGames,
+    int scannedSystems,const std::vector<RetroScanDiag>& diags,
+    int emuCount);
 // Abas do Salvia como estao na instalacao (somente leitura).
 std::vector<SalviaEmuConfig> loadSalviaEmuConfigs(
     IStateFiles& files,const Config& cfg);
 std::string retroLibraryCachePath(const Paths& paths);
+// Indice em cache\biblioteca-index.txt (library_index.cpp).
+std::string serializeRetroLibraryIndex(
+    const std::vector<RetroTabSystem>& systems);
+std::vector<RetroTabSystem> parseRetroLibraryIndex(
+    const std::string& text);
 // Capa composta pelo X (faixa+logo) ao lado do stub gerado.
 std::string generatedRetroCoverPath(const Config& cfg,
                                     const RetroTabSystem& sys,

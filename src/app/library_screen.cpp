@@ -77,6 +77,7 @@ bool App::libraryFrame(const PadState& pad){
   e.lt=pad.lt&&!prev.lt; e.rt=pad.rt&&!prev.rt;
   e.start=pad.start&&!prev.start; e.back=pad.back&&!prev.back;
   prev=pad; nav_.prevPad=pad;
+  if(coverChoiceOpen_) return coverChoiceFrame(e);
   if(cheatModalOpen_){
     int count=(int)cheatEntries_.size();
     if(e.down&&count) cheatModalField_=
@@ -120,6 +121,11 @@ bool App::libraryFrame(const PadState& pad){
     else if(e.a){
       std::string id=opts[gameModalField_].id;
       if(id=="trapacas"){ openCheatModal(it->game); return true; }
+      if(id=="alterarcapa"){
+        gameModalOpen_=false;
+        openCoverChoice(it->game,it->retroSystem);
+        return true;
+      }
       gameModalOpen_=false;
       if(id=="jogar"){
         if(it->game.platform==Platform::Retro) launchRetro(it->game);
@@ -130,7 +136,7 @@ bool App::libraryFrame(const PadState& pad){
           retroModalRom_=it->game.path;
         }
       } else if(id=="gerar"&&it->retroSystem>=0){
-        RetroGenerateResult gen=generateWithArt(
+        RetroGenerateResult gen=generateExecutable(
             it->game,retroTab_[it->retroSystem]);
         retroStatus_=gen.message;
         std::printf("metrone: %s\n",gen.message.c_str());
@@ -340,6 +346,7 @@ void App::drawLibrary(QuadBatcher& batch){
   hint(batch,assets_,fontTextureId_,fx+52,"Categoria",0xFFD7E2EEu);
   if(gameModalOpen_) drawGameOptions(batch);
   if(cheatModalOpen_) drawCheatModal(batch);
+  if(coverChoiceOpen_) drawCoverChoice(batch);
 }
 void App::openCheatModal(const Game& g){
   cheatPath_=cheatFilePath(config_,g);
@@ -569,6 +576,7 @@ void App::drawSettings(QuadBatcher& batch){
     drawTextQuads(batch,assets_.font(),20,items[i].label,
                   th::kMarginX,y,0xFFFFFFFFu,fontTextureId_);
   }
+  if(!libraryDiag_.empty()){ drawLibraryDiag(batch); return; }
   drawTextQuads(batch,assets_.font(),15,
       "Atualizar biblioteca: revarre as pastas de ROM do Salvia "
       "e as capas.",

@@ -30,7 +30,8 @@ struct Config {
   bool retroEnabled=true;
   std::string retroBase="game:/retro";       // roms/ cores/ thumbnails/
   std::string retroArch="game:/retro/retroarch.xex";
-  bool retroDownloadCovers=true;   // dono pediu download libretro (2026-12-19); retro_baixar_capas=0 desliga
+  bool retroDownloadCovers=true;
+  bool retroCoverBanner=true;    // faixa do console em TODA capa; retro_faixa_capa=0 = capa limpa explicita   // dono pediu download libretro (2026-12-19); retro_baixar_capas=0 desliga
   std::map<std::string,std::string> retroCores;  // retro_core_<sistema>
   // Salvia/autoboot (docs/RETRO.md): A grava autoboot.ini e lanca o
   // runner; sem patch no core, retro_modo=launchdata usa a launch

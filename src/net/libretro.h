@@ -19,6 +19,10 @@ namespace metrone {
 // > Brazil), sem repetir.
 std::vector<std::string> libretroNameCandidates(
     const std::string& gameName,const std::string& romPath);
+// Com nome canonico do DAT (CRC): ele vem primeiro.
+std::vector<std::string> libretroNameCandidates(
+    const std::string& gameName,const std::string& romPath,
+    const std::string& canonical);
 // URLs em ordem p/ um tipo (Named_Boxarts/Snaps/Titles).
 std::vector<std::string> libretroThumbUrls(
     const std::string& thumbSystem,const std::string& kind,

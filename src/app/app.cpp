@@ -204,47 +204,23 @@ LibretroArtResult App::ensureLibretroArt(const Game& g){
         }
     pngTextureIds_.erase(r.coverPath);
     pngTextureIds_.erase(r.backgroundPath);
+    // Arte baixada NUNCA entra limpa: compoe faixa+logo ja.
+    resolveRetroCoverPaths(files_,config_,store_.paths(),retroTab_);
+    for(RetroTabSystem& sys:retroTab_)
+      for(Game& gg:sys.games)
+        if(gg.path==g.path) pngTextureIds_.erase(gg.coverPath);
     rebuildLibrary();
   }
   retroStatus_=r.message;
   return r;
 }
-RetroGenerateResult App::generateWithArt(
+RetroGenerateResult App::generateExecutable(
     const Game& g,const RetroTabSystem& sys){
-  Game game=g;
-  // Salvia do dono nao baixou arte: sem capa local, baixa do
-  // libretro antes de compor (cache por TitleID, uma vez).
-  if(game.coverPath.empty()&&config_.retroDownloadCovers){
-    LibretroArtResult art=ensureLibretroArt(game);
-    if(art.ok){
-      game.coverPath=art.coverPath; game.hasCover=true;
-      if(game.backgroundPath.empty())
-        game.backgroundPath=art.backgroundPath;
-    }
-  }
+  // Acao separada (2026-12-19): so stub+rom.txt. Capa e do
+  // "Alterar capa" (scraper -> libretro, modal com faixa).
   RetroGenerateResult gen=generateRetroShortcut(
-      files_,config_,game,sys);
-  if(gen.ok){
-    // Tile atualiza na hora: capa gerada vira a capa do jogo na
-    // biblioteca e a textura cacheada (procedural/-1) cai.
-    std::string generated=gen.dir+"\\capa.png";
-    for(RetroTabSystem& s:retroTab_)
-      for(Game& gg:s.games)
-        if(gg.path==g.path){
-          Game before=gg;
-          gg.coverPath=generated; gg.hasCover=true;
-          if(!game.backgroundPath.empty()){
-            gg.backgroundPath=game.backgroundPath;
-            gg.hasBackground=true;
-          }
-          invalidateCoverTextures(before,gg);
-        }
-    pngTextureIds_.erase(generated);
-    rebuildLibrary();
-  }
-  if(!retroStatus_.empty()&&
-     gen.message.find("procedural")!=std::string::npos)
-    gen.message+="; "+retroStatus_;
+      files_,config_,g,sys,false);
+  retroStatus_=gen.message;
   return gen;
 }
 namespace {
@@ -424,7 +400,7 @@ int App::run(){
     if(res.retroGenerate){
       const Game* g=focusedGame();
       if(g&&nav_.retroRow<(int)retroTab_.size()){
-        RetroGenerateResult gen=generateWithArt(
+        RetroGenerateResult gen=generateExecutable(
             *g,retroTab_[nav_.retroRow]);
         retroStatus_=gen.message;
         std::printf("metrone: %s\n",gen.message.c_str());

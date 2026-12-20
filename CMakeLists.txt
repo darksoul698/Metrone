@@ -33,11 +33,12 @@ set(PORTABLE_SOURCES
   src/retro/systems.cpp
   src/retro/retro.cpp
   src/retro/autoboot.cpp src/retro/retro_tab.cpp
-  src/retro/library_scan.cpp
-  src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/cheats.cpp
+  src/retro/library_scan.cpp src/retro/library_diag.cpp
+  src/retro/library_index.cpp
+  src/retro/png_min.cpp src/retro/cover_gen.cpp src/retro/rom_id.cpp src/retro/cheats.cpp
   src/paths/state.cpp
   src/app/app.cpp src/app/library_screen.cpp
-  src/app/library_refresh.cpp)
+  src/app/library_refresh.cpp src/app/cover_choice.cpp)
 add_library(metrone_core STATIC ${PORTABLE_SOURCES})
 target_include_directories(metrone_core PUBLIC src)
 target_compile_options(metrone_core PRIVATE -Wall -Wextra)
@@ -65,6 +66,9 @@ else()
   target_link_libraries(metrone_system_tests PRIVATE metrone_core)
   add_test(NAME metrone_system_tests COMMAND metrone_system_tests)
   add_executable(metrone_retro_tests tests/test_retro.cpp)
+  add_executable(metrone_library_scan_tests tests/test_library_scan.cpp)
+  target_link_libraries(metrone_library_scan_tests PRIVATE metrone_core)
+  add_test(NAME metrone_library_scan_tests COMMAND metrone_library_scan_tests)
   target_link_libraries(metrone_retro_tests PRIVATE metrone_core)
   add_test(NAME metrone_retro_tests COMMAND metrone_retro_tests)
   add_executable(metrone_update_tests tests/test_update.cpp)

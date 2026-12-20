@@ -103,7 +103,9 @@ RetroGenerateResult generateRetroShortcut(
 // dele); arte box2d -> cartucho -> snap; sem arte/logo, fallback
 // procedural/texto e aviso na mensagem. Capa sempre regerada;
 // stub/rom.txt idempotentes (nao sobrescreve edicao do dono).
+// withCover=false: so stub+rom.txt, sem mexer na capa (acao
+// "Gerar executavel" separada de "Alterar capa", 2026-12-19).
 RetroGenerateResult generateRetroShortcut(
     IStateFiles& files,const Config& cfg,const Game& game,
-    const RetroTabSystem& sys);
+    const RetroTabSystem& sys,bool withCover=true);
 } // namespace metrone

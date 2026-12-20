@@ -668,9 +668,9 @@ int main(){
     CHECK(vect&&vect->hasCover);
     CHECK(vect->coverPath.find("Games\\Retro\\Megadrive\\"
           "Vectorman\\capa.png")!=std::string::npos);
-    CHECK(sonic&&sonic->coverPath.find("capas\\")!=
+    CHECK(sonic&&sonic->coverPath.find("capas-faixa\\")!=
           std::string::npos);
-    CHECK(mario&&mario->coverPath.find("cache\\arte\\")!=
+    CHECK(mario&&mario->coverPath.find("capas-faixa\\")!=
           std::string::npos);
     CHECK(scanFake.exists(
         std::string("game:\\cache\\arte\\")+marioTid+".png"));

@@ -7,6 +7,8 @@
 #include <set>
 #include <sstream>
 #include "retro/autoboot.h"
+#include "retro/cover_gen.h"
+#include "retro/png_min.h"
 #include "retro/retro.h"
 namespace metrone {
 static std::string trim(const std::string& s){
@@ -158,6 +160,69 @@ static bool extractPackedArt(IStateFiles& files,
   }
   return false;
 }
+
+// Capa COM faixa gravada p/ todo jogo com arte (bug 2026-12-19
+// 22:25: baixou todos, "nao ta gravando as faixas" - o tile usava
+// a arte crua e a faixa so era composta no X, jogo a jogo).
+// Compoe uma vez p/ cache\capas-faixa\<TitleID>.png; sidecar .src
+// guarda origem+tamanho p/ regerar so quando a arte muda.
+static bool readPngAlias(IStateFiles& files,const std::string& alias,
+                         std::string& bytes,RgbaImage& out){
+  if(alias.empty()) return false;
+  for(const std::string& cand:devicePathCandidates(alias))
+    if(files.readText(cand,bytes)&&decodePng(bytes,out)) return true;
+  return false;
+}
+static std::string composeFaixaCover(IStateFiles& files,
+    const Config& cfg,const Paths& paths,
+    const RetroTabSystem& sys,const Game& g,
+    const std::string& rawCover,const std::string& tid){
+  std::string dest=paths.join("cache\\capas-faixa\\"+tid+".png");
+  std::string sidecar=dest+".src";
+  std::string rawBytes; RgbaImage art;
+  if(!readPngAlias(files,rawCover,rawBytes,art)){
+    std::printf("metrone: faixa %s: arte nao decodifica %s\n",
+                g.name.c_str(),rawCover.c_str());
+    return "";
+  }
+  std::string logoPath=sys.titlePath;
+  if(logoPath.empty()&&!sys.assetsDir.empty())
+    logoPath=joinWin(sys.assetsDir,"title.png");
+  std::string key=rawCover+"|"+std::to_string(rawBytes.size())+
+                  "|"+logoPath+"|"+sys.display;
+  std::string have;
+  if(files.exists(dest)&&files.readText(sidecar,have)&&have==key)
+    return dest;  // ja gravada com faixa, arte nao mudou
+  RgbaImage logo; std::string logoBytes;
+  bool hasLogo=readPngAlias(files,logoPath,logoBytes,logo);
+  if(!hasLogo){
+    logoPath=cfg.retroCoresDir+"\\assets\\"+g.systemId+"\\title.png";
+    hasLogo=readPngAlias(files,logoPath,logoBytes,logo);
+  }
+  RgbaImage cover=composeRetroCover(g.systemId,sys.display,g.name,
+                                    logo,art);
+  if(!cover.valid()){
+    std::printf("metrone: faixa %s: compositor falhou\n",
+                g.name.c_str());
+    return "";
+  }
+  std::string png=encodePng(cover);
+  files.ensureDir(paths.cacheDir());
+  files.ensureDir(paths.join("cache\\capas-faixa"));
+  std::string back;
+  bool ok=!png.empty()&&files.writeText(dest,png)&&
+          files.readText(dest,back)&&back.size()==png.size();
+  if(!ok){
+    std::printf("metrone: faixa %s: NAO gravou %s (%u bytes)\n",
+                g.name.c_str(),dest.c_str(),(unsigned)png.size());
+    return "";
+  }
+  files.writeText(sidecar,key);
+  std::printf("metrone: faixa gravada %s -> %s (%u bytes, logo %s)\n",
+              g.name.c_str(),dest.c_str(),(unsigned)png.size(),
+              hasLogo?"Salvia":"texto");
+  return dest;
+}
 void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
                             const Paths& paths,
                             std::vector<RetroTabSystem>& systems){
@@ -180,15 +245,19 @@ void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
       addGen(sys.display);
       if(rs) addGen(rs->name);
       addGen(sys.id);
-      std::string cover;
+      std::string cover; bool coverGenerated=false;
       for(const std::string& p:generated)
-        if(existsAlias(files,p)){ cover=p; break; }
-      // 2) Arte baixada do libretro (cache por TitleID).
+        if(existsAlias(files,p)){ cover=p; coverGenerated=true; break; }
+      // Ordem do dono: scraper/Salvia primeiro, libretro so se
+      // nao houver. Excecao: capa escolhida a mao no modal
+      // "Alterar capa" (marcador) manda sobre o scraper.
       std::string downloaded=paths.join(
           std::string("capas\\")+tid+".png");
-      if(cover.empty()&&existsAlias(files,downloaded))
+      bool chosen=existsAlias(files,paths.join(
+          std::string("cache\\capa-escolhida\\")+tid+".txt"));
+      if(cover.empty()&&chosen&&existsAlias(files,downloaded))
         cover=downloaded;
-      // 3) Arte do Salvia solta (box2d/cart/snap, variantes).
+      // 2) Arte do Salvia solta (box2d/cart/snap, variantes).
       if(cover.empty()&&!sys.assetsDir.empty()){
         std::vector<std::string> names{stem,g.name};
         for(const char* reg:{" (USA)"," (USA, Europe)",
@@ -207,7 +276,7 @@ void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
           if(!cover.empty()) break;
         }
       }
-      // 4) Arte empacotada no images.bin: extrai p/ o cache.
+      // 3) Arte empacotada no images.bin: extrai p/ o cache.
       if(cover.empty()&&sys.hasPackedArt){
         std::string dest=paths.join(
             std::string("cache\\arte\\")+tid+".png");
@@ -218,10 +287,20 @@ void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
           if(extractPackedArt(files,sys,g,dest)) cover=dest;
         }
       }
+      // 4) Arte baixada do libretro (cache por TitleID).
+      if(cover.empty()&&existsAlias(files,downloaded))
+        cover=downloaded;
       // Caminho anterior valido (ex.: gerada com outro display)
       // continua valendo se nada melhor apareceu.
       if(cover.empty()&&existsAlias(files,g.coverPath))
         cover=g.coverPath;
+      // Arte crua (baixada/Salvia) vira capa COM faixa gravada;
+      // capa do X ja tem faixa. Falha mantem a arte crua no tile.
+      if(!cover.empty()&&!coverGenerated&&cfg.retroCoverBanner){
+        std::string composed=composeFaixaCover(
+            files,cfg,paths,sys,g,cover,tid);
+        if(!composed.empty()) cover=composed;
+      }
       g.coverPath=cover;
       g.hasCover=!cover.empty();
       std::string bg=paths.join(std::string("fundos\\")+tid+".png");
@@ -235,76 +314,6 @@ void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
       }
     }
   }
-}
-// --- Indice (cache) ---
-static std::string field(std::string s){
-  for(char& c:s) if(c=='|'||c=='\n'||c=='\r') c=' ';
-  return s;
-}
-static std::string serializeIndex(
-    const std::vector<RetroTabSystem>& systems){
-  std::ostringstream o;
-  o<<"# metrone biblioteca index v1 (gerado; nao editar)\n";
-  for(const RetroTabSystem& s:systems)
-    for(const Game& g:s.games){
-      int flags=(g.hasSave?1:0)|(g.hasState?2:0)|(g.hasCheat?4:0)|
-                (g.hasOpt?8:0)|(g.msu1?16:0)|(s.hasTitle?32:0)|
-                (s.hasBackground?64:0)|(s.hasPackedArt?128:0);
-      o<<field(s.id)<<"|"<<field(s.display)<<"|"<<field(g.name)
-       <<"|"<<field(g.path)<<"|"<<g.sizeBytes
-       <<"|"<<field(g.coverPath)<<"|"<<field(g.cartPath)
-       <<"|"<<field(g.backgroundPath)<<"|"<<flags
-       <<"|"<<field(s.coreFile)<<"|"<<field(s.assetsDir)
-       <<"|"<<field(s.titlePath)<<"|"<<field(s.backgroundPath)
-       <<"|"<<field(s.musicFile)<<"|"<<field(s.formatLine)<<"\n";
-    }
-  return o.str();
-}
-static std::vector<RetroTabSystem> parseIndex(
-    const std::string& text){
-  std::vector<RetroTabSystem> out;
-  std::stringstream ss(text); std::string line;
-  while(std::getline(ss,line)){
-    line=trim(line);
-    if(line.empty()||line[0]=='#') continue;
-    std::vector<std::string> tok; size_t pos=0;
-    while(true){ size_t p=line.find('|',pos);
-      tok.push_back(line.substr(pos,p==std::string::npos
-                                ?std::string::npos:p-pos));
-      if(p==std::string::npos) break; pos=p+1; }
-    if(tok.size()<4||tok[0].empty()||tok[2].empty()||tok[3].empty())
-      continue;
-    RetroTabSystem* sys=nullptr;
-    for(auto& s:out) if(s.id==tok[0]){ sys=&s; break; }
-    if(!sys){
-      RetroTabSystem ns; ns.id=tok[0]; ns.display=tok[1];
-      if(tok.size()>9) ns.coreFile=tok[9];
-      if(tok.size()>10) ns.assetsDir=tok[10];
-      if(tok.size()>11) ns.titlePath=tok[11];
-      if(tok.size()>12) ns.backgroundPath=tok[12];
-      if(tok.size()>13) ns.musicFile=tok[13];
-      if(tok.size()>14) ns.formatLine=tok[14];
-      out.push_back(ns); sys=&out.back();
-    }
-    Game g; g.name=tok[2]; g.path=tok[3];
-    g.platform=Platform::Retro; g.systemId=tok[0];
-    g.titleId=retroTitleId(tok[0],tok[2]);
-    if(tok.size()>4)
-      g.sizeBytes=std::strtoull(tok[4].c_str(),nullptr,10);
-    if(tok.size()>5){ g.coverPath=tok[5];
-                      g.hasCover=!g.coverPath.empty(); }
-    if(tok.size()>6){ g.cartPath=tok[6];
-                      g.hasCart=!g.cartPath.empty(); }
-    if(tok.size()>7){ g.backgroundPath=tok[7];
-                      g.hasBackground=!g.backgroundPath.empty(); }
-    int flags=tok.size()>8?std::atoi(tok[8].c_str()):0;
-    g.hasSave=flags&1; g.hasState=flags&2; g.hasCheat=flags&4;
-    g.hasOpt=flags&8; g.msu1=flags&16;
-    sys->hasTitle|=flags&32; sys->hasBackground|=flags&64;
-    sys->hasPackedArt|=flags&128;
-    sys->games.push_back(g);
-  }
-  return out;
 }
 // --- Varredura das pastas de ROM ---
 static bool isJunkRom(const std::string& name){
@@ -437,7 +446,7 @@ RetroLibraryLoadResult loadRetroLibrary(
   if(!forceScan){
     std::string text;
     if(files.readText(retroLibraryCachePath(paths),text)){
-      r.systems=parseIndex(text);
+      r.systems=parseRetroLibraryIndex(text);
       if(countGames(r.systems)>0){
         r.fromCache=true;
         finishSystems(r.systems);
@@ -445,6 +454,9 @@ RetroLibraryLoadResult loadRetroLibrary(
         r.systemCount=(int)r.systems.size();
         r.message="biblioteca do indice: "+
             std::to_string(r.gameCount)+" jogos";
+        r.diagnostic=r.message+"\nbuild "+metroneBuildStamp()+
+            " - Atualizar biblioteca revarre e mostra o "
+            "diagnostico das pastas";
         return r;
       }
       r.systems.clear();
@@ -455,22 +467,28 @@ RetroLibraryLoadResult loadRetroLibrary(
   std::printf("metrone: biblioteca: %u aba(s) no salvia.cfg\n",
               (unsigned)emus.size());
   // rom_directory real pode vir game:\roms\<sistema> (game: e a
-  // pasta do Salvia, nao a nossa), relativo ou entre aspas.
+  // pasta do Salvia, nao a nossa), relativo, entre aspas ou
+  // PELADO (cfg real 2026-12-19: rom_directory = fbneo). Valor
+  // relativo fora de roms\ resolve p/ <Salvia>\roms\<valor>.
   auto resolveDir=[&](std::string dir)->std::string{
     dir=trim(dir);
     if(dir.size()>=2&&dir.front()=='"'&&dir.back()=='"')
       dir=trim(dir.substr(1,dir.size()-2));
     if(dir.empty()) return dir;
-    std::string low=lower(dir);
-    if(low.rfind("game:",0)==0){
-      std::string rest=dir.substr(5);
-      size_t a=rest.find_first_not_of("/\\");
-      return joinWin(cfg.retroCoresDir,
-                     a==std::string::npos?"":rest.substr(a));
-    }
-    if(dir.find(':')==std::string::npos)
-      return joinWin(cfg.retroCoresDir,dir);
-    return dir;
+    std::string low=lower(dir),rel;
+    if(low.rfind("game:",0)==0) rel=dir.substr(5);
+    else if(dir.find(':')==std::string::npos) rel=dir;
+    else return dir;  // absoluto com alias (Hdd:\...)
+    size_t a=rel.find_first_not_of("/\\");
+    rel=a==std::string::npos?"":rel.substr(a);
+    if(rel.rfind(".\\",0)==0||rel.rfind("./",0)==0)
+      rel=rel.substr(2);
+    std::string rl=lower(rel);
+    for(char& c:rl) if(c=='/') c='\\';
+    if(!rel.empty()&&rl!="roms"&&rl.rfind("roms\\",0)!=0&&
+       rl.rfind("..\\",0)!=0)
+      rel="roms\\"+rel;
+    return joinWin(cfg.retroCoresDir,rel);
   };
   std::map<std::string,size_t> byId;
   std::map<std::string,std::set<std::string>> seenById;
@@ -482,9 +500,16 @@ RetroLibraryLoadResult loadRetroLibrary(
     byId[id]=r.systems.size()-1;
     return r.systems.size()-1;
   };
+  std::vector<RetroScanDiag> diags;
   auto scanInto=[&](size_t idx,const RetroSystem* rs,
                     const std::string& id,
-                    const std::vector<std::string>& dirs){
+                    const std::vector<std::string>& dirs,
+                    bool fromConfig){
+    RetroScanDiag* dg=nullptr;
+    for(RetroScanDiag& d:diags) if(d.id==id) dg=&d;
+    if(!dg){ diags.push_back(RetroScanDiag{}); dg=&diags.back();
+             dg->id=id; }
+    if(fromConfig) dg->fromConfig=true;
     ScanStats st;
     std::set<std::string> done;
     for(const std::string& raw:dirs){
@@ -493,8 +518,13 @@ RetroLibraryLoadResult loadRetroLibrary(
       std::string key=lower(devicePathToAuroraAlias(dir));
       for(char& c:key) if(c=='/') c='\\';
       if(!done.insert(key).second) continue;
+      if(dg->mainDir.empty()) dg->mainDir=dir;
+      ScanStats before=st;
       scanRomDir(files,dir,rs,id,0,r.systems[idx].games,
                  seenById[id],st);
+      dg->seen+=st.seen-before.seen;
+      dg->accepted+=st.accepted-before.accepted;
+      dg->listFail+=st.listFail-before.listFail;
       std::printf("metrone: biblioteca %s: pasta %s vistos=%d "
                   "aceitos=%d rejeitados=%d (lixo=%d dup=%d "
                   "sem-listar=%d) total=%u\n",
@@ -522,7 +552,7 @@ RetroLibraryLoadResult loadRetroLibrary(
     if(!emu.romDirectory.empty())
       dirs.push_back(joinWin(joinWin(cfg.retroCoresDir,"roms"),
                              lastComponent(emu.romDirectory)));
-    scanInto(idx,rs,id,dirs);
+    scanInto(idx,rs,id,dirs,true);
   }
   // Reserva SEMPRE: pasta roms\<sistema> da tabela entra mesmo
   // se a aba existia mas apontava p/ outro lugar (bug 2026-12-19:
@@ -531,7 +561,36 @@ RetroLibraryLoadResult loadRetroLibrary(
     size_t idx=systemIndex(rs.id,&rs);
     scanInto(idx,&rs,rs.id,
              {joinWin(joinWin(cfg.retroCoresDir,"roms"),
-                      rs.romFolder)});
+                      rs.romFolder)},false);
+  }
+  // Varredura vazia NAO destroi biblioteca boa (2026-12-19: so
+  // sobrou o Vectorman do complemento e o indice foi
+  // sobrescrito). Complemento sozinho nao e varredura boa: se
+  // as pastas deram 0 e havia anterior/indice com jogos,
+  // mantem a anterior e nao toca no indice.
+  int scannedGames=countGames(r.systems),scannedSystems=0;
+  for(const auto& s:r.systems)
+    if(!s.games.empty()) scannedSystems++;
+  if(scannedGames==0){
+    std::vector<RetroTabSystem> keep=previous;
+    if(countGames(keep)==0){
+      std::string text;
+      if(files.readText(retroLibraryCachePath(paths),text))
+        keep=parseRetroLibraryIndex(text);
+    }
+    if(countGames(keep)>0){
+      r.systems=keep; finishSystems(r.systems);
+      r.gameCount=countGames(r.systems);
+      r.systemCount=(int)r.systems.size();
+      r.scanEmptyKept=true;
+      r.message="varredura nao achou jogos nas pastas do "
+          "Salvia; mantive a biblioteca anterior ("+
+          std::to_string(r.gameCount)+" jogos)";
+      r.diagnostic=buildRetroScanDiagnostic(
+          r.message,0,0,diags,(int)emus.size());
+      std::printf("metrone: %s\n",r.message.c_str());
+      return r;
+    }
   }
   mergeComplement(r.systems,complement);
   // Nomes/assets/selos da instalacao do Salvia (somente leitura).
@@ -561,13 +620,16 @@ RetroLibraryLoadResult loadRetroLibrary(
   }
   files.ensureDir(paths.cacheDir());
   files.writeText(retroLibraryCachePath(paths),
-                  serializeIndex(r.systems));
+                  serializeRetroLibraryIndex(r.systems));
   r.message="biblioteca atualizada: "+
       std::to_string(r.gameCount)+" jogos em "+
       std::to_string(r.systemCount)+" sistemas";
   if(r.added>0) r.message+=" (+"+std::to_string(r.added)+" novos)";
   if(r.removed>0)
     r.message+=" (-"+std::to_string(r.removed)+" removidos)";
+  r.diagnostic=buildRetroScanDiagnostic(
+      r.message,scannedGames,scannedSystems,diags,
+      (int)emus.size());
   std::printf("metrone: %s\n",r.message.c_str());
   return r;
 }
