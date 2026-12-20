@@ -597,14 +597,17 @@ Kinect, Ocultos), com contagem por categoria e foco verde.
   LT/RT nos gatilhos reais, teclado XAM, statvfs e o ciclo de
   retorno com Series360 como dash padrao.
 
-## Biblioteca automatica e capas que atualizam (2026-12-19)
+## Biblioteca (varredura manual) e capas que atualizam (2026-12-19)
 
 Duvida do dono: como adicionar jogos e por que as capas nao
 atualizavam. Causa: a biblioteca vinha so do `biblioteca.txt`
 manual e a capa gerada pelo X nao era ligada ao tile (cache de
 textura por caminho, sem invalidacao).
 
-- **Varredura automatica**: na abertura, le `salvia.cfg`
+- **Varredura somente manual** (correcao 2026-12-19 22:35, a
+  varredura na abertura travava a interface): ao abrir, o app
+  carrega so o indice/cache e mostra a interface na hora, sem
+  listar pasta nenhuma. A varredura le `salvia.cfg`
   (`emulators=`) e cada `config/<emu>.cfg` (`name=`,
   `executable=`, `rom_directory=`); lista as ROMs da pasta de
   cada sistema (+ 1 nivel de subpasta), ignorando BIOS/lixo/
@@ -614,14 +617,16 @@ textura por caminho, sem invalidacao).
   aba no Salvia tambem varrem `roms\<pasta>`. Titulo limpo,
   TitleID deterministico sistema+nome.
 - **Indice**: `cache\biblioteca-index.txt` (texto v1) p/ abrir
-  rapido como o Series360; com indice, abre por ele e revarre
-  sozinho logo apos (150 frames), avisando se entrou/saiu jogo.
-  Sem indice, varre ja na abertura.
+  rapido como o Series360. Com indice, abre por ele e NAO
+  revarre. Sem indice (primeira abertura), biblioteca vazia +
+  aviso curto orientando Configuracoes > Atualizar biblioteca;
+  nenhuma varredura automatica.
 - **`biblioteca.txt` vira complemento opcional**: jogo ja
   varrido mantem caminho/arte da varredura (pode ganhar nome
   melhor); jogo so no complemento entra.
 - **Atualizar biblioteca**: Configuracoes (Start/engrenagem) >
-  "Atualizar biblioteca" forca revarredura e mostra o total
+  "Atualizar biblioteca" e o unico caminho de varredura; mostra
+  overlay de progresso durante e o total ao fim
   ("biblioteca atualizada: N jogos em M sistemas (+K novos)").
 - **Capa do tile**, prioridade: 1) capa gerada pelo X
   (`retro_saida\<Sistema limpo>\<Jogo>\capa.png`); 2) arte
@@ -637,5 +642,6 @@ textura por caminho, sem invalidacao).
   corpo procedural (sem arte). Vertical/quadrada segue cover
   ancorado no topo. Teste com arte sintetica 800x400 nos dois.
 - So o console prova: `opendir/readdir` do xsdk sobre device
-  paths e o engasgo da revarredura sincrona com muitas ROMs.
+  paths na atualizacao manual com muitas ROMs (abertura nao
+  varre, entao nao trava).
   Log esperado: linhas `metrone: biblioteca ...`.

@@ -461,6 +461,16 @@ RetroLibraryLoadResult loadRetroLibrary(
       }
       r.systems.clear();
     }
+    // Primeira abertura sem indice: NAO varrer (a varredura
+    // sincrona travava a interface). Aviso curto e biblioteca
+    // vazia ate o dono atualizar manualmente.
+    r.needsManualUpdate=true;
+    r.message="biblioteca ainda nao atualizada: "
+        "Configuracoes > Atualizar biblioteca";
+    r.diagnostic=r.message+"\nbuild "+metroneBuildStamp()+
+        " - a abertura nao varre pastas; a varredura e manual";
+    std::printf("metrone: %s\n",r.message.c_str());
+    return r;
   }
   r.scanned=true;
   std::vector<SalviaEmuConfig> emus=loadSalviaEmuConfigs(files,cfg);

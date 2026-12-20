@@ -17,6 +17,7 @@ static int failures=0;
 #define CHECK(c) do{ if(!(c)){ std::printf("FALHOU linha %d: %s\n",\
   __LINE__,#c); failures++; } }while(0)
 struct Fake : IStateFiles {
+  int listCalls=0;
   std::map<std::string,std::string> f;
   std::map<std::string,std::vector<StateDirEntry>> dirs;
   bool readText(const std::string& p,std::string& o) override {
@@ -30,6 +31,7 @@ struct Fake : IStateFiles {
   bool ensureDir(const std::string&) override { return true; }
   bool listDir(const std::string& p,
                std::vector<StateDirEntry>& o) override {
+    listCalls++;
     auto it=dirs.find(p); if(it==dirs.end()) return false;
     o=it->second; return true; }
 };
@@ -50,6 +52,34 @@ static std::vector<RetroTabSystem> vectormanComplement(){
 }
 int main(){
   Config cfg; Paths paths;
+  // --- 0) Abertura sem indice NAO varre (manual somente):
+  // zero listDir, biblioteca vazia, aviso orientando o comando.
+  // Com indice, abertura le so o indice, tambem sem listar.
+  {
+    Fake fake;
+    fake.f[kBase+"\\salvia.cfg"]="emulators=genesis\n";
+    fake.f[kBase+"\\config\\genesis.cfg"]=
+        "name=Megadrive\nrom_directory=game:\\roms\\Genesis\n";
+    fake.dirs[kBase+"\\roms\\Genesis"]={{"Sonic.md",false,100}};
+    auto first=loadRetroLibrary(fake,cfg,paths,
+                                vectormanComplement(),{},false);
+    CHECK(first.needsManualUpdate&&!first.scanned);
+    CHECK(!first.fromCache&&first.gameCount==0);
+    CHECK(fake.listCalls==0);
+    CHECK(first.message.find("Atualizar biblioteca")!=
+          std::string::npos);
+    // Comando manual varre e grava o indice.
+    auto manual=loadRetroLibrary(fake,cfg,paths,
+                                 vectormanComplement(),{},true);
+    CHECK(manual.scanned&&manual.gameCount==2);
+    int afterManual=fake.listCalls;
+    CHECK(afterManual>0);
+    // Abertura seguinte: indice, sem tocar nas pastas.
+    auto cached=loadRetroLibrary(fake,cfg,paths,
+                                 vectormanComplement(),{},false);
+    CHECK(cached.fromCache&&cached.gameCount==2);
+    CHECK(fake.listCalls==afterManual);
+  }
   // --- 1) Varredura boa, depois vazia: mantem anterior+indice
   {
     Fake fake;

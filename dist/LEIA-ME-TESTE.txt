@@ -157,20 +157,20 @@ TRAPACAS / CHEATS TRADUZIDOS (2026-12-19)
   pode comecar as trapacas desligadas a cada carga do jogo.
 
 
-BIBLIOTECA AUTOMATICA + CAPAS (2026-12-19) - TESTE RAPIDO
+BIBLIOTECA (VARREDURA MANUAL) + CAPAS (2026-12-19) - TESTE RAPIDO
   1. Copie a pasta Metrone nova por cima em Hdd1:\apps\Metrone\
      (pasta inteira, nao so o default.xex).
   2. ROM nova: copie para a pasta do sistema no Salvia, ex.
      Hdd1:\Apps\Salvia360\roms\Genesis\  (Mega Drive)
      Hdd1:\Apps\Salvia360\roms\snes\     (Super Nintendo)
      Nao precisa editar biblioteca.txt (virou complemento).
-  3. Abra o Metrone: ele varre as pastas roms do Salvia
-     sozinho (rom_directory de cada config\<emu>.cfg) e monta
-     a Biblioteca. Se ja tinha indice, abre rapido e revarre
-     logo em seguida; aviso diz quantos jogos entraram.
-  4. Nao apareceu? Start/engrenagem > Configuracoes >
-     "Atualizar biblioteca". A tela mostra o total
-     (ex. "biblioteca atualizada: 42 jogos em 6 sistemas").
+  3. Abra o Metrone: ele carrega SO o indice/cache e mostra a
+     interface na hora, SEM varrer pastas (a varredura na
+     abertura travava a interface).
+  4. ROM nova ou primeira vez (sem indice)? Start/engrenagem >
+     Configuracoes > "Atualizar biblioteca" - e o UNICO caminho
+     de varredura, com aviso de progresso na tela. Ao fim mostra
+     o total (ex. "biblioteca atualizada: 42 jogos").
   5. Capa no tile: vem da arte do Salvia (images.bin do
      scraper), da capa baixada do libretro ou da capa gerada.
      X no jogo > Gerar executavel + capa atualiza o tile NA
@@ -227,3 +227,15 @@ CAPAS COM FAIXA + ALTERAR CAPA (2026-12-19 22:25) - TESTE CURTO
   abra a Biblioteca (tiles ja com faixa), X num jogo >
   Alterar capa, confira a identificacao (nome canonico + CRC)
   e as previas com faixa, A numa e veja o tile trocar.
+
+CORRECAO 2026-12-19 22:35 (atualizar biblioteca SOMENTE manual)
+  - Abertura carrega indice/cache e mostra a interface
+    imediatamente, sem varrer pastas nem travar.
+  - Primeira abertura sem indice: aviso curto orientando
+    Configuracoes > Atualizar biblioteca, sem varredura
+    automatica.
+  - Varredura so no comando manual, com aviso de progresso
+    ("Atualizando biblioteca: varrendo...") e total ao fim.
+  Teste: copie a pasta inteira por cima (sem apagar cache),
+  abra - interface imediata com a biblioteca do indice.
+  ROM nova so entra apos Configuracoes > Atualizar biblioteca.

@@ -1,0 +1,6 @@
+# Complemento OPCIONAL da biblioteca (2026-12-19).
+# A biblioteca monta varrendo as pastas roms do Salvia
+# (rom_directory de cada config/<emu>.cfg), SOMENTE no comando
+# manual Configuracoes > Atualizar biblioteca. Este arquivo so
+# serve p/ jogo fora dessas pastas ou nome melhorado.
+# Formato: sistema|display|nome|arquivo|-|-|0

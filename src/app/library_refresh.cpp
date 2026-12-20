@@ -2,9 +2,10 @@
 #include <cstdio>
 #include "theme/theme.h"
 #include "render/text.h"
-// Biblioteca automatica no App: abertura pelo indice (rapida),
-// revarredura automatica logo depois do splash e comando manual
-// em Configuracoes > Atualizar biblioteca. biblioteca.txt e so
+// Biblioteca no App: abertura SOMENTE pelo indice/cache, sem
+// varrer pastas (a varredura na abertura travava a interface,
+// pedido do dono 2026-12-19). Varredura so no comando manual
+// Configuracoes > Atualizar biblioteca. biblioteca.txt e so
 // complemento; quem manda sao as pastas de ROM do Salvia.
 namespace metrone {
 static std::vector<RetroTabSystem> complementLibrary(
@@ -21,9 +22,7 @@ void App::loadRetroLibraryInitial(){
   retroTab_=r.systems;
   libraryStatus_=r.message;
   libraryDiag_=r.diagnostic;
-  // Indice abre rapido; a revarredura automatica roda logo apos
-  // a abertura e pega ROM/capa nova sem o dono fazer nada.
-  pendingLibraryRescan_=r.fromCache?150:-1;
+  if(r.needsManualUpdate) retroStatus_=r.message;
   for(RetroTabSystem& s:retroTab_){
     applyState(s.games,state_);
     if(!s.coreFile.empty()&&!config_.retroRunners.count(s.id))
@@ -31,9 +30,15 @@ void App::loadRetroLibraryInitial(){
   }
   std::printf("metrone: biblioteca inicial %d jogo(s) em %d "
               "sistema(s)%s\n",r.gameCount,r.systemCount,
-              r.fromCache?" (indice)":" (varredura)");
+              r.fromCache?" (indice)":
+              r.needsManualUpdate?" (sem indice, manual)":"");
 }
 void App::refreshRetroLibrary(bool forceScan,bool announce){
+  // Unico caminho de varredura: comando manual. Overlay antes
+  // p/ a tela nao parecer travada durante a varredura.
+  if(forceScan)
+    netProgress("Atualizando biblioteca: varrendo as pastas "
+                "de ROM do Salvia...");
   RetroLibraryLoadResult r=loadRetroLibrary(
       files_,config_,store_.paths(),
       complementLibrary(files_,config_),retroTab_,forceScan);
@@ -52,6 +57,7 @@ void App::refreshRetroLibrary(bool forceScan,bool announce){
   }
   libraryStatus_=r.message;
   libraryDiag_=r.diagnostic;
+  netStatus_.clear();
   if(announce||r.added>0||r.removed>0||r.scanEmptyKept)
     retroStatus_=r.message;
   rebuildLibrary();

@@ -64,8 +64,8 @@ class App {
                                       const RetroTabSystem& sys);
   void openRetroModal(const Game& g,const char* origem);
   void otaFrame(bool xEdge,bool aEdge);  // Configuracoes: X/A
-  // Biblioteca automatica: indice na abertura, revarredura logo
-  // depois e comando em Configuracoes > Atualizar biblioteca.
+  // Biblioteca: indice na abertura (sem varrer); varredura so
+  // no comando manual Configuracoes > Atualizar biblioteca.
   void loadRetroLibraryInitial();
   void refreshRetroLibrary(bool forceScan,bool announce);
   void drawLibraryDiag(QuadBatcher& batch);  // rodape Config.
@@ -111,7 +111,6 @@ class App {
   std::string retroStatus_;        // aviso da aba (X gerou/falhou)
   std::string libraryStatus_;      // resultado da atualizacao
   std::string libraryDiag_;        // diagnostico multi-linha
-  int pendingLibraryRescan_=-1;    // frames ate revarrer (cache)
   bool retroModalOpen_=false;
   int retroModalField_=0;
   std::string retroModalRom_;

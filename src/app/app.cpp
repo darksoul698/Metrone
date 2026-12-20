@@ -306,10 +306,6 @@ void App::otaFrame(bool xEdge,bool aEdge){
 
 int App::run(){
   while(true){
-    // Revarredura automatica apos abrir pelo indice: pega ROM e
-    // capa nova sem comando; aviso so se algo entrou/saiu.
-    if(pendingLibraryRescan_>0&&--pendingLibraryRescan_==0)
-      refreshRetroLibrary(true,false);
     PadState pad=platform_.readPad();
     bool yEdge=pad.y&&!prevPad_.y, aEdge=pad.a&&!prevPad_.a;
     bool bEdge=pad.b&&!prevPad_.b;

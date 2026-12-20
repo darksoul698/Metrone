@@ -5,8 +5,9 @@
 // lista as ROMs de cada sistema e monta a biblioteca sozinho.
 // biblioteca.txt vira complemento opcional (nome melhorado/jogo
 // fora das pastas), nao pre-requisito. Indice em
-// cache\biblioteca-index.txt p/ abrir rapido como o Series360;
-// revarredura automatica logo apos a abertura e manual em
+// cache\biblioteca-index.txt p/ abrir rapido como o Series360.
+// Abertura NUNCA varre pastas (travava a interface, 2026-12-19):
+// sem indice, avisa e espera o comando manual em
 // Configuracoes > Atualizar biblioteca.
 #include <string>
 #include <vector>
@@ -22,6 +23,9 @@ struct RetroLibraryLoadResult {
   int removed=0;
   bool fromCache=false;
   bool scanned=false;
+  // Sem indice na abertura: nada foi varrido; o dono precisa
+  // rodar Configuracoes > Atualizar biblioteca uma vez.
+  bool needsManualUpdate=false;
   // Varredura achou 0 jogos nas pastas e havia biblioteca
   // anterior/indice: manteve a anterior, indice NAO sobrescrito
   // (bug 2026-12-19: so o Vectorman do complemento sobrava).
@@ -66,8 +70,10 @@ std::string generatedRetroCoverPath(const Config& cfg,
 void resolveRetroCoverPaths(IStateFiles& files,const Config& cfg,
                             const Paths& paths,
                             std::vector<RetroTabSystem>& systems);
-// forceScan=false: usa o indice se existir (abertura rapida);
-// sem indice, varre. forceScan=true: revarre as pastas agora.
+// forceScan=false: SOMENTE indice (abertura imediata, sem
+// tocar nas pastas); sem indice, retorna vazio pedindo a
+// atualizacao manual. forceScan=true: varre as pastas agora
+// (comando manual em Configuracoes).
 // previous preserva capa ja conhecida e alimenta added/removed.
 RetroLibraryLoadResult loadRetroLibrary(
     IStateFiles& files,const Config& cfg,const Paths& paths,

@@ -651,8 +651,9 @@ int main(){
         "genesis|Genesis|Vectorman|Vectorman.SMD|-|-|0\n"
         "genesis|Genesis|Jogo Extra|Extra.md|-|-|0\n",scanCfg);
     Paths scanPaths;
+    // Abertura sem indice nao varre; 1a carga e o comando manual.
     RetroLibraryLoadResult load=loadRetroLibrary(
-        scanFake,scanCfg,scanPaths,complement,{},false);
+        scanFake,scanCfg,scanPaths,complement,{},true);
     CHECK(load.scanned&&!load.fromCache);
     CHECK(load.gameCount==4);  // 2 genesis + mario + complemento
     CHECK(load.systemCount==2);
